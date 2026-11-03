@@ -2,6 +2,7 @@ import { LightningElement, api } from 'lwc';
 import getBarristers from '@salesforce/apex/GlBarristerListingController.getBarristers';
 import getAreasOfPractice from '@salesforce/apex/GlBarristerListingController.getAreasOfPractice';
 import getBarristerListing from '@salesforce/apex/GlBarristerListingController.getBarristerListing';
+import searchBarristers from '@salesforce/apex/GlBarristerSearch.getInitialFilters';
 
 const NONE = '-None-';
 const SENIORITY = [NONE, '0-3', '04-07', '08-11', '12-19', '20+'];
@@ -16,7 +17,7 @@ const BARRISTER_TYPES = [
     'Reader',
     'Silk'
 ];
-const GENDERS = ['', 'Male', 'Female'];
+const GENDERS = [NONE, 'Male', 'Female'];
 const AZ = [NONE, ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')];
 
 const DEBOUNCE_MS = 300;
@@ -29,7 +30,7 @@ export default class GlBarristerListing extends LightningElement {
     selectedKeys = []; // area-of-practice selection keys (record Id, or 'self:<mainId>' for a main area's own sub row)
     seniority = NONE;
     barristerType = NONE;
-    gender = '';
+    gender = NONE;
     az = NONE;
     keyword = '';
 
@@ -40,6 +41,7 @@ export default class GlBarristerListing extends LightningElement {
     // Base query result; replace this array with the search result when the search is built
     barristerListing = [];
     listingLoading = true;
+    listingReq = 0;
 
     // ---------- Barrister dropdown ----------
     barristerTerm = '';
@@ -67,16 +69,49 @@ export default class GlBarristerListing extends LightningElement {
         this.loadListing();
     }
 
+    // Base list (all active barristers)
     async loadListing() {
+        const req = ++this.listingReq;
         this.listingLoading = true;
         try {
-            this.barristerListing = (await getBarristerListing()) || [];
+            const data = await getBarristerListing();
+            if (req !== this.listingReq) {
+                return;
+            }
+            this.barristerListing = data || [];
         } catch (e) {
-            // eslint-disable-next-line no-console
-            console.error('glBarristerListing: unable to load barristers', e);
-            this.barristerListing = [];
+            if (req === this.listingReq) {
+                // eslint-disable-next-line no-console
+                console.error('glBarristerListing: unable to load barristers', e);
+                this.barristerListing = [];
+            }
         } finally {
-            this.listingLoading = false;
+            if (req === this.listingReq) {
+                this.listingLoading = false;
+            }
+        }
+    }
+
+    // Filtered list: sends the saved JSON to GlBarristerSearch.getInitialFilters
+    async runSearch(filters) {
+        const req = ++this.listingReq;
+        this.listingLoading = true;
+        try {
+            const data = await searchBarristers({ jsonString: JSON.stringify(filters) });
+            if (req !== this.listingReq) {
+                return; // a newer search / reload replaced this one
+            }
+            this.barristerListing = data || [];
+        } catch (e) {
+            if (req === this.listingReq) {
+                // eslint-disable-next-line no-console
+                console.error('glBarristerListing: search failed', e);
+                this.barristerListing = [];
+            }
+        } finally {
+            if (req === this.listingReq) {
+                this.listingLoading = false;
+            }
         }
     }
 
@@ -515,7 +550,7 @@ export default class GlBarristerListing extends LightningElement {
     // Buttons
     // =====================================================================
 
-    handleSearch() {
+    async handleSearch() {
         const json = this.buildFilterJson();
         this.searchFilters = json; // saved JSON
         this.barristerOpen = false;
@@ -524,7 +559,7 @@ export default class GlBarristerListing extends LightningElement {
         // eslint-disable-next-line no-console
         console.log('glBarristerListing filters:', JSON.stringify(json));
 
-        // Names are in the JSON (as specified); ids are provided alongside for the search logic
+        // barristename holds names; areaOfPractice holds Area_of_Practice__c record Ids
         this.dispatchEvent(
             new CustomEvent('barristersearch', {
                 detail: {
@@ -534,6 +569,8 @@ export default class GlBarristerListing extends LightningElement {
                 }
             })
         );
+
+        await this.runSearch(json); // updates barristerListing -> child cards
     }
 
     handleClear() {
@@ -561,12 +598,14 @@ export default class GlBarristerListing extends LightningElement {
         this.searchFilters = this.buildFilterJson();
 
         this.dispatchEvent(new CustomEvent('filterclear', { detail: { filters: this.searchFilters } }));
+
+        this.loadListing(); // back to the full list
     }
 
     buildFilterJson() {
         return {
             barristename: this.selectedBarristers.map((b) => b.name),
-            areaOfPractice: this.selectedAreas.map((a) => a.name),
+            areaOfPractice: this.selectedAreaIds, // Area_of_Practice__c record Ids (chips still show names)
             seniority: this.seniority,
             barristerType: this.barristerType,
             gender: this.gender,

@@ -15,6 +15,7 @@
         <name>LightningComponentBundle</name>
     </types>
     <types>
+        <members>GlBarristerSearch</members>
         <members>GlClerksController</members>
         <members>GlClerksControllerTest</members>
         <members>GlBarristerListingController</members>
