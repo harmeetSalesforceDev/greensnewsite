@@ -10,9 +10,13 @@ public without sharing class GlBarristerSearch {
         'Accredited Mediator' => ' AND (Nationally_Accredited_Mediator__c != null OR Accredited_as_Mediator__c != null OR Advanced_mediator__c != null)',
         'Advanced Mediator'   => ' AND Advanced_mediator__c != null',
         'Arbitrator'          => ' AND Arbitration_Qualifications__c != null',
-        'Former Judge'        => ' AND Former_Judge__c = true'
+        'Former Judge'        => ' AND Former_Judge__c = true',
+        'Reader Page'         => ' AND (Reader__c = true OR Readers_Course__c = true) ',
+        'Readers Course'      => ' AND Readers_Course__c = true ',
+        'Mediators Page'      => ' AND (Nationally_Accredited_Mediator__c != null OR Accredited_as_Mediator__c != null OR Advanced_mediator__c != null OR Advanced_mediator__c != null OR Former_Judge__c = true OR Arbitration_Qualifications__c != null ) '
     };
 
+    
     public class BarristerObj {
         @AuraEnabled public List<String> barristename { get; set; }
         @AuraEnabled public List<String> areaOfPractice { get; set; }

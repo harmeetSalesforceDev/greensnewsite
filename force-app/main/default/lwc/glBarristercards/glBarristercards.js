@@ -50,7 +50,7 @@ export default class GlBarristerCards extends LightningElement {
     toCard(contact) {
         const name = contact.Name || '';
         const years = this.yearsAtBar(contact.Bar_Role_Date__c);
-        let eyebrow = STATIC_TITLE;
+        let eyebrow = ''
         if (years !== null) {
             eyebrow += ' \u00B7 ' + years + (years === 1 ? ' year' : ' years') + ' at bar';
         }

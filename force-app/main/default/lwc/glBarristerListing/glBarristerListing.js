@@ -33,6 +33,7 @@ export default class GlBarristerListing extends LightningElement {
     gender = NONE;
     az = NONE;
     keyword = '';
+    pageName = 'barristerPage'; // default; can be set to 'readerPage' or 'mediatorPage' by the parent
 
     /** Last JSON saved by the Search button */
     searchFilters;
@@ -42,6 +43,10 @@ export default class GlBarristerListing extends LightningElement {
     barristerListing = [];
     listingLoading = true;
     listingReq = 0;
+
+    // ---------- "Search By" summary (shown after a search) ----------
+    summaryItems = [];
+    hasSearched = false;
 
     // ---------- Barrister dropdown ----------
     barristerTerm = '';
@@ -74,7 +79,7 @@ export default class GlBarristerListing extends LightningElement {
         const req = ++this.listingReq;
         this.listingLoading = true;
         try {
-            const data = await getBarristerListing();
+            const data = await getBarristerListing({ pageName: this.pageName });
             if (req !== this.listingReq) {
                 return;
             }
@@ -119,6 +124,57 @@ export default class GlBarristerListing extends LightningElement {
         // Profile page was not specified yet: re-fire so it can be wired to NavigationMixin later
         // eslint-disable-next-line no-console
         console.log('View profile:', event.detail.id, event.detail.name);
+    }
+
+    // =====================================================================
+    // "Search By" summary + result count
+    // =====================================================================
+
+    get showSummary() {
+        return this.hasSearched && this.summaryItems.length > 0;
+    }
+
+    get summaryText() {
+        return this.summaryItems.join(' - ');
+    }
+
+    get countText() {
+        if (this.listingLoading) {
+            return 'Searching\u2026';
+        }
+        const count = this.barristerListing.length;
+        return count + (count === 1 ? ' Barrister matches' : ' Barristers match') + ' your search criteria';
+    }
+
+    // Selected filters as display text, e.g. ['20+', 'Male', 'Former Judge']
+    buildSearchSummary() {
+        const chosen = (value) => !!value && value !== NONE;
+        const items = [];
+
+        const barristers = this.selectedBarristers.map((b) => b.name);
+        if (barristers.length) {
+            items.push(barristers.join(', '));
+        }
+        const areas = this.selectedAreas.map((a) => a.name);
+        if (areas.length) {
+            items.push(areas.join(', '));
+        }
+        if (chosen(this.seniority)) {
+            items.push(this.seniority);
+        }
+        if (chosen(this.gender)) {
+            items.push(this.gender);
+        }
+        if (chosen(this.barristerType)) {
+            items.push(this.barristerType);
+        }
+        if (chosen(this.az)) {
+            items.push('Surname ' + this.az);
+        }
+        if (this.keyword.trim()) {
+            items.push('\u201C' + this.keyword.trim() + '\u201D');
+        }
+        return items;
     }
 
     // =====================================================================
@@ -553,6 +609,8 @@ export default class GlBarristerListing extends LightningElement {
     async handleSearch() {
         const json = this.buildFilterJson();
         this.searchFilters = json; // saved JSON
+        this.summaryItems = this.buildSearchSummary();
+        this.hasSearched = true;
         this.barristerOpen = false;
         this.areaOpen = false;
 
@@ -583,7 +641,7 @@ export default class GlBarristerListing extends LightningElement {
         this.selectedKeys = [];
         this.seniority = NONE;
         this.barristerType = NONE;
-        this.gender = '';
+        this.gender = NONE;
         this.az = NONE;
         this.keyword = '';
         this.barristerTerm = '';
@@ -596,6 +654,8 @@ export default class GlBarristerListing extends LightningElement {
         this.areaLoading = false;
         this.barristersLoaded = false; // reload the default list next time
         this.searchFilters = this.buildFilterJson();
+        this.summaryItems = [];
+        this.hasSearched = false;
 
         this.dispatchEvent(new CustomEvent('filterclear', { detail: { filters: this.searchFilters } }));
 

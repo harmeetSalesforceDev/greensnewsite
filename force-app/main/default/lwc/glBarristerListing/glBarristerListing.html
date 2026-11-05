@@ -178,6 +178,18 @@
                 </div>
             </section>
         </div>
+
+        <!-- "Search By" summary + result count (shown after a search) -->
+        <template lwc:if={showSummary}>
+            <div class="container">
+                <section class="summary" aria-live="polite">
+                    <h2 class="summary-title">Search By :</h2>
+                    <p class="summary-filters">{summaryText}</p>
+                    <p class="summary-count">{countText}</p>
+                </section>
+            </div>
+        </template>
+
         <div class="results">
             <c-gl-barristercards barristers={barristerListing} loading={listingLoading}
                 onviewprofile={handleViewProfile}></c-gl-barristercards>

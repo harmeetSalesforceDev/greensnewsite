@@ -12,6 +12,8 @@
         <members>glClerksBody</members>
         <members>glBarristerListing</members>
         <members>glBarristercards</members>
+        <members>glReadersListing</members>
+        <members>glMediatorsListing</members>
         <name>LightningComponentBundle</name>
     </types>
     <types>

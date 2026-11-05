@@ -30,6 +30,32 @@
     line-height: 1.2;
 }
 
+/* ---- "Search By" summary + result count ---- */
+.summary {
+    margin: 2.5rem 0 2rem;
+}
+.summary-title {
+    display: inline-block;
+    margin: 0 0 1.1rem;
+    padding-bottom: 0.45rem;
+    border-bottom: 2px solid var(--gl-green);
+    color: #78b43c;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+.summary-filters,
+.summary-count {
+    margin: 0;
+    color: #2d3a55;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.5;
+}
+.summary-count {
+    margin-top: 1.25rem;
+}
+
 /* ---- Layout ---- */
 .grid {
     display: grid;
@@ -339,4 +365,5 @@
     .grid { grid-template-columns: minmax(0, 1fr); gap: 1rem;}
     .title { font-size: 1.9rem; }
     .card { padding: 1.25rem; }
+    .summary { margin: 1.5rem 0 1.25rem; }
 }

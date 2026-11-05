@@ -3,6 +3,13 @@
  * The Search button itself is intentionally NOT handled here.
  */
 public with sharing class GlBarristerListingController {
+
+    private static final Map<String, String> PAGEFILTERS = new Map<String, String>{
+        'barristerPage' => '',
+        'readerPage'    => ' AND (Reader__c = true OR Readers_Course__c = true) ',
+        'mediatorPage'  => ' AND (Nationally_Accredited_Mediator__c != null OR Accredited_as_Mediator__c != null OR Advanced_mediator__c != null OR Advanced_mediator__c != null OR Former_Judge__c = true OR Arbitration_Qualifications__c != null ) '
+    };
+
     public class BarristerOption {
         @AuraEnabled public String id;
         @AuraEnabled public String name;
@@ -33,15 +40,18 @@ public with sharing class GlBarristerListingController {
      * QC_Date__c is included so the cards can be split into Silks / QC & SC and Senior / Junior.
      */
     @AuraEnabled(cacheable=true)
-    public static List<Contact> getBarristerListing() {
-        return [
-            SELECT Id, Name, Barrister_Photo_Small__c, Bar_Role_Date__c, QC_Date__c
-            FROM Contact
-            WHERE RecordType.DeveloperName = 'Barrister' AND Deactivate__c = false
-            WITH USER_MODE
-            ORDER BY LastName, FirstName
-            LIMIT 2000
-        ];
+    public static List<Contact> getBarristerListing(String pageName) {
+
+        String query =
+                    'SELECT Id, Name, Barrister_Photo_Small__c, Bar_Role_Date__c, QC_Date__c ' +
+                    'FROM Contact ' +
+                    'WHERE RecordType.DeveloperName = \'Barrister\' AND Deactivate__c = false';
+        String pageClause = PAGEFILTERS.get(pageName);
+        if (pageClause != null) {
+            query += pageClause;
+        }
+        query += ' ORDER BY LastName, FirstName LIMIT 2000';
+        return Database.query(query);
     }
 
     /**
