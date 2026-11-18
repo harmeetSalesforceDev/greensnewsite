@@ -38,6 +38,10 @@ ul {
     background: var(--gl-navy);
     border-radius: 50%;
 }
+.head-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
 .title {
     color: var(--gl-navy);
     font-family: Georgia, 'Times New Roman', serif;
@@ -59,16 +63,40 @@ ul {
     background: var(--gl-green);
     border-radius: 50%;
 }
+.reset {
+    flex: 0 0 auto;
+    padding: 0.4rem 0.8rem;
+    background: #fff;
+    border: 1px solid var(--gl-line);
+    color: var(--gl-navy);
+    font: inherit;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.reset:hover {
+    border-color: var(--gl-green);
+}
 
 .divider {
-    margin: 1.5rem 0;
+    margin: 1.5rem 0 0;
     border: 0;
     border-top: 1px solid var(--gl-line);
 }
 
-/* ---- Intro ---- */
+/* ---- Chat area ---- */
+.chat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    max-height: 24rem;
+    padding: 1.25rem 0.25rem 0.5rem 0;
+    overflow-y: auto;
+    scroll-behavior: smooth;
+}
+
+/* Welcome message + default suggestions */
 .heading {
-    margin-top: 2rem;
     color: var(--gl-navy);
     font-family: Georgia, 'Times New Roman', serif;
     font-size: 1.65rem;
@@ -81,8 +109,6 @@ ul {
     font-size: 0.875rem;
     line-height: 1.9;
 }
-
-/* ---- Suggestions ---- */
 .suggestions {
     display: grid;
     gap: 0.55rem;
@@ -106,9 +132,70 @@ ul {
     cursor: pointer;
     transition: background 0.15s, border-color 0.15s;
 }
-.suggestion:hover {
+.suggestion:hover:not([disabled]) {
     background: #fff;
     border-color: var(--gl-green);
+}
+.suggestion[disabled] {
+    cursor: default;
+    opacity: 0.6;
+}
+
+/* Messages */
+.message {
+    display: flex;
+    flex-direction: column;
+    max-width: 92%;
+}
+.user-message {
+    align-self: flex-end;
+    align-items: flex-end;
+}
+.assistant-message {
+    align-self: flex-start;
+    align-items: flex-start;
+}
+.bubble {
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.user-message .bubble {
+    background: var(--gl-navy);
+    color: #fff;
+}
+.assistant-message .bubble {
+    background: #f3f4f6;
+    border: 1px solid var(--gl-line);
+    color: var(--gl-navy);
+}
+
+/* Typing indicator */
+.typing {
+    display: inline-flex;
+    gap: 0.3rem;
+    align-items: center;
+    padding: 0.9rem 1rem;
+}
+.typing span {
+    width: 0.4rem;
+    height: 0.4rem;
+    background: var(--gl-navy);
+    border-radius: 50%;
+    opacity: 0.35;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .typing span {
+        animation: gl-ag-dot 1s infinite ease-in-out;
+    }
+    .typing span:nth-child(2) { animation-delay: 0.15s; }
+    .typing span:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes gl-ag-dot {
+        0%, 80%, 100% { opacity: 0.3; transform: translateY(0); }
+        40% { opacity: 1; transform: translateY(-3px); }
+    }
 }
 
 /* ---- Ask box ---- */
@@ -116,7 +203,7 @@ ul {
     display: flex;
     align-items: center;
     gap: 0.6rem;
-    margin-top: 1.75rem;
+    margin-top: 1.25rem;
     padding: 0.7rem;
     background: #fff;
     border: 1px solid #c9cfd8;
@@ -143,14 +230,6 @@ ul {
 .input::placeholder {
     color: #8a93a0;
 }
-.mic {
-    display: inline-flex;
-    padding: 0.4rem;
-    background: none;
-    border: 0;
-    color: #5b6675;
-    cursor: pointer;
-}
 .send {
     display: inline-flex;
     align-items: center;
@@ -163,12 +242,16 @@ ul {
     color: #fff;
     cursor: pointer;
 }
-.send:hover {
+.send:hover:not([disabled]) {
     background: #263454;
+}
+.send[disabled] {
+    opacity: 0.45;
+    cursor: default;
 }
 
 .suggestion:focus-visible,
-.mic:focus-visible,
+.reset:focus-visible,
 .send:focus-visible {
     outline: 2px solid var(--gl-green);
     outline-offset: 2px;
@@ -188,5 +271,7 @@ ul {
 
 @media (max-width: 480px) {
     .card { padding: 1.25rem; }
-    .heading { font-size: 1.4rem; margin-top: 1.5rem; }
+    .heading { font-size: 1.4rem; }
+    .chat { max-height: 20rem; }
+    .message { max-width: 100%; }
 }

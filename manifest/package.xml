@@ -14,6 +14,9 @@
         <members>glBarristercards</members>
         <members>glReadersListing</members>
         <members>glMediatorsListing</members>
+        <members>glExpertiseListing</members>
+        <members>glAskGreensWidget</members>
+        <members>glAskGreensResult</members>
         <name>LightningComponentBundle</name>
     </types>
     <types>
@@ -22,10 +25,23 @@
         <members>GlClerksControllerTest</members>
         <members>GlBarristerListingController</members>
         <members>GlBarristerListingControllerTest</members>
+        <members>GlExpertiseController</members>
+        <members>GlExpertiseControllerTest</members>
+        <members>BarristerSearchIntent</members>
+        <members>AreaTaxonomyBuilder</members>
+        <members>OpenAIPromptBuilder</members>
+        <members>OpenAIQueryInterpreter</members>
+        <members>BarristerSearchService</members>
+        <members>BarristerResponseBuilder</members>
+        <members>BarristerSmartSearchController</members>
+        <members>BarristerProfileService</members>
+        <members>OpenAIBarristerProfileAnswerer</members>
         <name>ApexClass</name>
     </types>
     <types>
 		<members>glNewWebsiteDesign</members>
+        <members>Barrister_Search_System_Prompt</members>
+        <members>Barrister_Profile_QA_System_Prompt</members>
 		<name>StaticResource</name>
 	</types>
     <version>67.0</version>

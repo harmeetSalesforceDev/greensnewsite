@@ -1,0 +1,135 @@
+:host {
+    --gl-tile: #3f506e;
+    --gl-tile-hover: #485b7b;
+    --gl-green: #8cc63f;
+    --gl-line: rgba(255, 255, 255, 0.38);
+    display: block;
+}
+
+.page {
+    box-sizing: border-box;
+    padding: 4rem 0rem;
+    background: #f3f4f6;
+    font-family: 'Salesforce Sans', Arial, sans-serif;
+}
+
+.heading {
+    margin: 0 0 1.4rem;
+    color: #5b6675;
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+
+.state {
+    margin: 0;
+    padding: 2rem 0;
+    color: #5b6675;
+    text-align: center;
+}
+
+/* ---- Grid ---- */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: var(--gl-tile); /* keeps an odd last row dark */
+    border-top: 1px solid var(--gl-line);
+    border-left: 1px solid var(--gl-line);
+}
+.grid:empty {
+    display: none;
+}
+
+/* ---- Tile ---- */
+.tile {
+    position: relative; /* for the stretched "Explore" link */
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-height: 17.5rem;
+    padding: 2.6rem 2.4rem 2.2rem;
+    border-right: 1px solid var(--gl-line);
+    border-bottom: 1px solid var(--gl-line);
+    color: #fff;
+    transition: background 0.2s ease;
+}
+.tile:hover,
+.tile:focus-within {
+    background: var(--gl-tile-hover);
+}
+
+.count {
+    margin: 0;
+    color: var(--gl-green);
+    font-size: 0.5rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+.name {
+    margin: 1.1rem 0 0;
+    color: #fff;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 2.05rem;
+    font-weight: 400;
+    line-height: 1.2;
+}
+.desc {
+    max-width: 34rem;
+    margin: 1.1rem 0 0;
+    color: #e4e8ef;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 0.95rem;
+    line-height: 1.65;
+}
+
+.explore {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    align-self: flex-start;
+    margin-top: auto;
+    padding: 1.8rem 0 0;
+    background: none;
+    border: 0;
+    color: var(--gl-green);
+    font: inherit;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+/* Makes the whole tile clickable */
+.explore::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+}
+.explore svg {
+    transition: transform 0.2s ease;
+}
+.tile:hover .explore svg {
+    transform: translateX(5px);
+}
+.explore:focus-visible {
+    outline: none;
+}
+.explore:focus-visible::after {
+    outline: 2px solid var(--gl-green);
+    outline-offset: -3px;
+}
+
+/* ---- Responsive ---- */
+@media (max-width: 900px) {
+    .grid { grid-template-columns: minmax(0, 1fr); }
+    .tile { min-height: 0; padding: 2rem 1.5rem; }
+    .name { font-size: 1.7rem; }
+}
+
+@media (max-width: 767px)
+{
+    .page { padding: 2.5rem 0rem;}
+}

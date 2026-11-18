@@ -1,0 +1,34 @@
+<template>
+    <section class="page" aria-labelledby="gl-el-heading">
+        <div class="container">
+            <h2 id="gl-el-heading" class="heading">{heading}</h2>
+
+            <template lwc:if={isLoading}>
+                <p class="state" role="status" aria-live="polite">Loading areas of practice&hellip;</p>
+            </template>
+            <template lwc:if={hasError}>
+                <p class="state" role="alert">We couldn&rsquo;t load the areas of practice just now. Please try again shortly.</p>
+            </template>
+            <template lwc:if={isEmpty}>
+                <p class="state">No areas of practice to show.</p>
+            </template>
+
+            <ul class="grid">
+                <template for:each={areas} for:item="area">
+                    <li key={area.id} class="tile">
+                        <p class="count">{area.countLabel}</p>
+                        <h3 class="name">{area.name}</h3>
+                        <p class="desc">{area.description}</p>
+                        <button type="button" class="explore" data-id={area.id} data-name={area.name}
+                            aria-label={area.exploreLabel} onclick={handleExplore}>
+                            <span>Explore this area</span>
+                            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                                <path d="M4 12h15m-6-6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </button>
+                    </li>
+                </template>
+            </ul>
+        </div>
+    </section>
+</template>

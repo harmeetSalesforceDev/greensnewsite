@@ -9,7 +9,7 @@ export default class GlHeader extends NavigationMixin(LightningElement) {
     logoUrl = LOGO_URL;
     isGuestUser = isGuest;
     menuOpen = false;
-
+    pathReq = 0;
     currentPageName;
     currentPath;
     urls = {}; // apiName -> generated URL (for right-click / open in new tab)
@@ -17,7 +17,20 @@ export default class GlHeader extends NavigationMixin(LightningElement) {
     @wire(CurrentPageReference)
     handlePageRef(pageRef) {
         this.currentPageName = pageRef?.attributes?.name;
-        this.currentPath = this.normalizePath(window.location.pathname);
+        this.currentPath = '';
+        if (!pageRef) {
+            return;
+        }
+        // Build the current URL from the page reference itself (same way the nav hrefs are built),
+        // instead of window.location, which can still be the previous page while navigating.
+        const req = ++this.pathReq;
+        this[NavigationMixin.GenerateUrl](pageRef)
+            .then((url) => {
+                if (req === this.pathReq) {
+                    this.currentPath = this.normalizePath(url);
+                }
+            })
+            .catch(() => {});
     }
 
     connectedCallback() {
@@ -27,7 +40,8 @@ export default class GlHeader extends NavigationMixin(LightningElement) {
     // Pre-generate real hrefs so links behave like normal anchors
     async generateUrls() {
         const targets = [
-            ...getNavItems().map((i) => ({ name: i.apiName, ref: i.pageReference }))
+            ...getNavItems().map((i) => ({ name: i.apiName, ref: i.pageReference })),
+            { name: 'Home', ref: getPageReference('HOME') }
         ];
         const entries = await Promise.all(
             targets.map(async (t) => {
@@ -43,8 +57,11 @@ export default class GlHeader extends NavigationMixin(LightningElement) {
 
     get navItems() {
         return getNavItems().map((item) => {
+            console.log('this.urls ' + JSON.stringify(this.urls))
             const href = this.urls[item.apiName] || '#';
             const active = this.isActive(item.apiName, href);
+            console.log('apiname ' + item.apiName )
+            console.log('active ' + active )
             return {
                 ...item,
                 href,
@@ -56,8 +73,6 @@ export default class GlHeader extends NavigationMixin(LightningElement) {
 
     // Active when the page API name matches, or (fallback) the URL path matches
     isActive(apiName, href) {
-        console.log('apiname ' + apiName    )
-        console.log('currentPageName ' + this.currentPageName)
         if (
             this.currentPageName &&
             this.currentPageName.toLowerCase() === apiName.toLowerCase()
@@ -66,14 +81,25 @@ export default class GlHeader extends NavigationMixin(LightningElement) {
         }
         if (href && href !== '#' && this.currentPath) {
             const target = this.normalizePath(href);
-            return (
-                !!target &&
-                (this.currentPath === target ||
-                    this.currentPath.startsWith(target + '/'))
-            );
+            if (!target) {
+                return false;
+            }
+            // The site root ("/s/") is a prefix of EVERY page ("/s/anything"),
+            // so for root-level links only an exact match counts.
+            if (this.isRootPath(target)) {
+                return this.currentPath === target;
+            }
+            // Other pages: exact match, or a sub page ("/s/barristers/detail")
+            return this.currentPath === target || this.currentPath.startsWith(target + '/');
         }
         return false;
     }
+
+    // "/", "/s" or "/<site>/s" (after normalizePath) = the site home page
+    isRootPath(path) {
+        return path === '' || path === '/' || /\/s$/.test(path);
+    }
+
 
     normalizePath(url) {
         if (!url) return '';
