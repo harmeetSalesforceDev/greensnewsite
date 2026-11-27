@@ -1,7 +1,8 @@
 import { LightningElement, wire } from 'lwc';
 import getMainAreas from '@salesforce/apex/GlExpertiseController.getMainAreas';
-
-export default class GlExpertiseListing extends LightningElement {
+import { NavigationMixin } from 'lightning/navigation';
+import { getRecordPage } from 'c/siteUtility';
+export default class GlExpertiseListing extends NavigationMixin(LightningElement){
     heading = 'All parent areas of practice';
     areas = [];
     isLoading = true;
@@ -41,7 +42,10 @@ export default class GlExpertiseListing extends LightningElement {
     }
 
     handleExplore(event) {
-        const { id, name } = event.currentTarget.dataset;
-        this.dispatchEvent(new CustomEvent('explorearea', { detail: { id, name } }));
+        event.preventDefault();
+        const id = event.currentTarget.dataset.id;
+        if (id) {
+            this[NavigationMixin.Navigate](getRecordPage(id));
+        }
     }
 }

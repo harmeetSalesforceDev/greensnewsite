@@ -34,12 +34,12 @@ public without sharing class BarristerResponseBuilder {
             names.add(c.Barrister_Name__c);
         }
         String intro = results.size() == 1
-            ? 'Here is a barrister matching that: '
-            : 'Here are ' + results.size() + ' barristers matching that: ';
+            ? 'Here is a barrister matching see their profile below '
+            : 'Here are ' + results.size() + ' barristers matching see their profiles below ';
 
         String response = intro + String.join(names, ', ') + '.';
-        response += unmatchedSuffix(intent);
-        return response + ' Would you like to narrow this further?';
+        intro += unmatchedSuffix(intent);
+        return intro;
     }
 
     private static String unmatchedSuffix(BarristerSearchIntent intent) {

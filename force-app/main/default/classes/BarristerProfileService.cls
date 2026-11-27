@@ -4,7 +4,7 @@
  * This is what gets fed into the second, grounded OpenAI call so it can
  * answer open-ended questions about one specific person using only real data.
  */
-public without sharing class BarristerProfileService {
+public with sharing class BarristerProfileService {
 
     public static List<Contact> findBarristers(String name) {
         if (String.isBlank(name)) return new List<Contact>();
@@ -13,7 +13,8 @@ public without sharing class BarristerProfileService {
             SELECT Id, Barrister_Name__c, Barrister_Duration__c, Barrister_Duration_2__c, Gender__c,
                    QC_Date__c, Reader__c, List_Committee__c,
                    Nationally_Accredited_Mediator__c, Accredited_as_Mediator__c,
-                   Advanced_mediator__c, Arbitration_Qualifications__c, Former_Judge__c
+                   Advanced_mediator__c, Arbitration_Qualifications__c, Former_Judge__c,
+                   Short_BIO__c
             FROM Contact
             WHERE RecordType.DeveloperName = 'Barrister'
               AND Barrister_Name__c LIKE :('%' + String.escapeSingleQuotes(name) + '%')
@@ -41,9 +42,24 @@ public without sharing class BarristerProfileService {
             'isAdvancedMediator' => barrister.Advanced_mediator__c != null,
             'isSeniorBarrister' =>
                 barrister.Barrister_Duration_2__c != null && barrister.Barrister_Duration_2__c >= 10,
+            'shortBio' => cleanBio(barrister.Short_BIO__c),
             'areasOfPractice' => areasOfPractice(barrister.Id)
         };
         return profile;
+    }
+
+    /**
+     * Short_BIO__c may be a rich text field, so strip any HTML before it goes
+     * into the AI prompt. Returns null (not an empty string) when there is no
+     * bio, so the key is simply "no bio on record" to the model.
+     */
+    private static String cleanBio(String rawBio) {
+        if (String.isBlank(rawBio)) return null;
+        String cleaned = rawBio.stripHtmlTags()
+            .replace('&nbsp;', ' ')
+            .replace('&amp;', '&')
+            .trim();
+        return String.isBlank(cleaned) ? null : cleaned;
     }
 
     private static List<Map<String, String>> areasOfPractice(Id contactId) {

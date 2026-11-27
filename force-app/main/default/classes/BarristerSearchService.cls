@@ -54,7 +54,7 @@ public without sharing class BarristerSearchService {
     }
 
     private static List<Contact> runQuery(BarristerSearchIntent intent) {
-        List<String> conditions = new List<String>{ 'RecordType.DeveloperName = \'Barrister\'' };
+        List<String> conditions = new List<String>{ 'RecordType.DeveloperName = \'Barrister\'' , 'Deactivate__c = false' };
         Map<String, Object> binds = new Map<String, Object>();
 
         BarristerSearchIntent.Filters f = intent.filters;
@@ -93,7 +93,7 @@ public without sharing class BarristerSearchService {
         }
 
         String query =
-            'SELECT Id, Barrister_Name__c, Barrister_Duration__c, Gender__c, Bar_Role_Date__c , Barrister_Photo_Small__c, ' +
+            'SELECT Id, Name , Barrister_Name__c, Barrister_Duration__c, Gender__c, Bar_Role_Date__c , Barrister_Photo_Small__c, ' +
             'QC_Date__c, Reader__c, List_Committee__c, Former_Judge__c ' +
             'FROM Contact WHERE ' + String.join(conditions, ' AND ') +
             ' LIMIT :resultLimit';

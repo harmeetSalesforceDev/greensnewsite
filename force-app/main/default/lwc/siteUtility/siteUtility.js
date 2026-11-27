@@ -86,3 +86,15 @@ export function getFooterLinks() {
         pageReference: getPageReference(link.key)
     }));
 }
+
+/** Page reference for the detail page of one area of practice record */
+export function getRecordPage(recordId , objectName) {
+    return {
+        type: 'standard__recordPage',
+        attributes: {
+            recordId,
+            objectApiName: objectName,
+            actionName: 'view'
+        }
+    };
+}

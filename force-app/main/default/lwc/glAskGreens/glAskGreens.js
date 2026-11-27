@@ -1,8 +1,10 @@
-import { LightningElement, track } from 'lwc';
+import { LightningElement, track , wire} from 'lwc';
 import search from '@salesforce/apex/BarristerSmartSearchController.search';
+import { publish, MessageContext } from 'lightning/messageService';
+import ASK_GREEN_RES from '@salesforce/messageChannel/askGreensRes__c'
 
 const SUGGESTIONS = [
-    'Find planning barristers',
+    'Find Former Judges',
     'Show junior criminal law barristers',
     'Is Tiphanie Acreman an Accredited Mediator?'
 ];
@@ -14,10 +16,22 @@ export default class GlAskGreens extends LightningElement {
 
     sessionId = 0; // changes on reset so a late reply from the old chat is ignored
     shouldScroll = false;
+    @track payload = {
+        barristers: [],
+        isSet: false,
+        chat : this.messages
+    };
 
     // ---------- Default suggestions (first item in the chat) ----------
     get suggestions() {
         return SUGGESTIONS.map((text, index) => ({ id: 'sg' + index, text }));
+    }
+
+    @wire(MessageContext)
+    messageContext;
+
+    handlePublish() {
+        publish(this.messageContext, ASK_GREEN_RES, this.payload);
     }
 
     // ---------- Input ----------
@@ -61,9 +75,15 @@ export default class GlAskGreens extends LightningElement {
             const response = await search({ conversation });
             if (session !== this.sessionId) return; // chat was reset while waiting
             console.log(response)
-            
-         
             this.addMessage('assistant', response.message);
+            // Publish the search barrister to the message channel for send to glAskGreensResult component
+            if(response.queryType == 'search'){
+                this.payload.barristers = response.barristers;
+                this.payload.isSet = true;
+                this.payload.chat = conversation;
+                this.handlePublish();
+            }
+            
         } catch (error) {
             if (session !== this.sessionId) return;
             const errorText =
@@ -87,6 +107,8 @@ export default class GlAskGreens extends LightningElement {
         this.messages = [];
         this.draftText = '';
         this.isLoading = false;
+        this.payload.isSet = false;
+        this.handlePublish();
     }
 
     addMessage(role, content, skipContext = false) {
