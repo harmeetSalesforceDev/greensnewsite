@@ -1,0 +1,41 @@
+<template>
+    <lightning-card title="Ask Greens — Intent Identification">
+        <div class="slds-p-around_medium">
+            <lightning-textarea
+                label="Ask Greens"
+                value={question}
+                placeholder="Find a female criminal law barrister with more than 15 years at the Bar"
+                onchange={handleQuestionChange}>
+            </lightning-textarea>
+
+            <lightning-button
+                class="slds-m-top_medium"
+                label="Identify search criteria"
+                variant="brand"
+                onclick={handleIdentify}>
+            </lightning-button>
+
+            <lightning-button
+                class="slds-m-top_medium slds-m-left_small"
+                label="Clear search"
+                onclick={handleClear}>
+            </lightning-button>
+
+            <template lwc:if={clarificationQuestion}>
+                <div class="slds-notify slds-notify_alert slds-m-top_medium">
+                    {clarificationQuestion}
+                </div>
+            </template>
+
+            <template lwc:if={hasIntent}>
+                <div class="slds-box slds-m-top_medium">
+                    <h2 class="slds-text-heading_small">
+                        Identified criteria
+                    </h2>
+
+                    <pre>{intentJson}</pre>
+                </div>
+            </template>
+        </div>
+    </lightning-card>
+</template>

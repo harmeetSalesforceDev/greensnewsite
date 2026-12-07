@@ -102,7 +102,9 @@ export default class GlBarristerListing extends LightningElement {
         const req = ++this.listingReq;
         this.listingLoading = true;
         try {
+            console.log('glBarristerListing: search result', JSON.stringify(filters));
             const data = await searchBarristers({ jsonString: JSON.stringify(filters) });
+            
             if (req !== this.listingReq) {
                 return; // a newer search / reload replaced this one
             }

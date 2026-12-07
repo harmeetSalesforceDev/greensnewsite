@@ -57,11 +57,8 @@ export default class GlHeader extends NavigationMixin(LightningElement) {
 
     get navItems() {
         return getNavItems().map((item) => {
-            console.log('this.urls ' + JSON.stringify(this.urls))
             const href = this.urls[item.apiName] || '#';
             const active = this.isActive(item.apiName, href);
-            console.log('apiname ' + item.apiName )
-            console.log('active ' + active )
             return {
                 ...item,
                 href,

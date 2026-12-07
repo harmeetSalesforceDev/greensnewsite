@@ -101,6 +101,12 @@
     }
 }
 
+@media (max-width: 1199px)
+{
+    .inner { grid-template-columns: minmax(0, 1fr) minmax(0, 30rem);}
+
+}
+
 @media (max-width: 1024px) {
     .inner {
         grid-template-columns: minmax(0, 1fr);

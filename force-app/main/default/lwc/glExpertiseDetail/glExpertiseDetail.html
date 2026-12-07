@@ -1,0 +1,104 @@
+<template>
+    <template lwc:if={isLoading}>
+        <p class="state" role="status" aria-live="polite">Loading&hellip;</p>
+    </template>
+    <template lwc:if={hasError}>
+        <p class="state" role="alert">We couldn&rsquo;t load this area of practice just now. Please try again shortly.</p>
+    </template>
+
+    <template lwc:if={areaName}>
+        <!-- Connected expertise -->
+         <section class="banner">
+            <span class="watermark" aria-hidden="true">GL</span>
+            <div class="container">
+                <div class="inner">
+                    <h1 class="title">
+                        <span class="main">{areaName}.</span>
+                        <em class="accent">Experience in depth.</em>
+                    </h1>
+                    <p class="desc">{areaDesciption}</p>
+                </div>
+            </div>
+        </section>
+        <template lwc:if={hasSubAreas}>
+            <section class="covers" aria-labelledby="gl-ed-covers">
+                <div class="container">
+                    <div class="wrap">
+                        <p class="kicker">What this area covers</p>
+                        <h2 id="gl-ed-covers" class="h2">Connected expertise</h2>
+                        <p class="lead-serif">Select a sub-area to view barristers practising in that area.</p>
+
+                        <ul class="tiles">
+                            <template for:each={subAreaTiles} for:item="tile">
+                                <li key={tile.id} class="tile">
+                                    <h3 class="tile-name">{tile.name}</h3>
+                                    <p class="tile-desc">{tile.description}</p>
+                                    <button type="button" class="tile-link" data-id={tile.id}
+                                        aria-label={tile.viewLabel} onclick={handleViewBarristers}>
+                                        <span>View matching barristers</span>
+                                        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                                            <path d="M4 12h15m-6-6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                    </button>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+        </template>
+
+        <!-- Barristers + filters -->
+        <section class="barristers" data-id="barristers" aria-labelledby="gl-ed-title">
+            <div class="container">
+                <div class="wrap">
+                    <div class="barrister-heading-found-row">
+                        <div class="heading-found-row-left">
+                            <p class="kicker">Barristers</p>
+                            <h2 id="gl-ed-title" class="h2 h2-large">{counselTitle}</h2>
+                            <p class="lead-sans">Barristers practising in the principal area or one of its connected sub-areas are shown alphabetically.</p>
+                        </div>
+                        <div class="count" aria-live="polite">
+                            <p class="count-number">{barristerCount}</p>
+                            <p class="count-label">Profiles found</p>
+                        </div>
+                    </div>
+
+                    <div class="filters">
+                        <div class="filter">
+                            <label class="filter-label" for="gl-ed-gender">Gender</label>
+                            <select id="gl-ed-gender" class="select" data-field="gender" onchange={handleFilterChange}>
+                                <template for:each={genderOptions} for:item="opt">
+                                    <option key={opt.label} value={opt.value} selected={opt.selected}>{opt.label}</option>
+                                </template>
+                            </select>
+                        </div>
+
+                        <div class="filter">
+                            <label class="filter-label" for="gl-ed-seniority">Seniority</label>
+                            <select id="gl-ed-seniority" class="select" data-field="seniority" onchange={handleFilterChange}>
+                                <template for:each={seniorityOptions} for:item="opt">
+                                    <option key={opt.label} value={opt.value} selected={opt.selected}>{opt.label}</option>
+                                </template>
+                            </select>
+                        </div>
+
+                        <div class="filter">
+                            <label class="filter-label" for="gl-ed-sub">Sub Areas</label>
+                            <select id="gl-ed-sub" class="select" data-field="subAreaId" onchange={handleFilterChange}>
+                                <template for:each={subAreaOptions} for:item="opt">
+                                    <option key={opt.label} value={opt.value} selected={opt.selected}>{opt.label}</option>
+                                </template>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="results">
+            <c-gl-barristercards barristers={barristerListing} loading={listingLoading}
+                onviewprofile={handleViewProfile}></c-gl-barristercards>
+        </div>
+        </section>
+    </template>
+</template>

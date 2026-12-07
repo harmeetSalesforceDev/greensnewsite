@@ -17,6 +17,8 @@
         <members>glExpertiseListing</members>
         <members>glAskGreensWidget</members>
         <members>glAskGreensResult</members>
+        <members>glExpertiseDetail</members>
+        <members>askBarrister</members>
         <name>LightningComponentBundle</name>
     </types>
     <types>
@@ -36,6 +38,8 @@
         <members>BarristerSmartSearchController</members>
         <members>BarristerProfileService</members>
         <members>OpenAIBarristerProfileAnswerer</members>
+        <members>GlExpertiseDetailController</members>
+        <members>GlExpertiseDetailControllerTest</members>
         <name>ApexClass</name>
     </types>
     <types>
