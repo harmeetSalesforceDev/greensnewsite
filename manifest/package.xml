@@ -19,6 +19,8 @@
         <members>glAskGreensResult</members>
         <members>glExpertiseDetail</members>
         <members>askBarrister</members>
+        <members>askGreensUtility</members>
+        <members>glAskGreensPractice</members>
         <name>LightningComponentBundle</name>
     </types>
     <types>

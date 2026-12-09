@@ -2,6 +2,8 @@ import { LightningElement, track , wire} from 'lwc';
 import search from '@salesforce/apex/BarristerSmartSearchController.search';
 import { publish, MessageContext } from 'lightning/messageService';
 import ASK_GREEN_RES from '@salesforce/messageChannel/askGreensRes__c'
+import { GENDER_RULES , GREENS_LIST_HELP_MESSAGE } from 'c/askGreensUtility';
+import {normalise, identifyBarristerName, identifyPracticeAreaHierarchy, identifyPracticeArea, findMatches, identifyYears, findQualificationMatches , identifyClarification} from 'c/askGreensUtility';
 
 const SUGGESTIONS = [
     'Find Former Judges',
@@ -34,6 +36,12 @@ export default class GlAskGreens extends LightningElement {
         publish(this.messageContext, ASK_GREEN_RES, this.payload);
     }
 
+    //------------- glAskGreensPractice component variable ---------------
+    @track promptPractices = []
+    detectedMainArea = '';        // e.g. 'Criminal' (set when the main area is recognised)
+    showPracticePicker = false;   // true while the picker is on screen
+    practiceCriteria = null;      // { mainArea, subAreas, mode } sent to the search step
+
     // ---------- Input ----------
     handleInputChange(event) {
         this.draftText = event.target.value;
@@ -60,29 +68,27 @@ export default class GlAskGreens extends LightningElement {
         if (!question || this.isLoading) return;
 
         const session = this.sessionId;
-
-        // The chat so far (failed turns left out) plus this question
-        const conversation = [
-            ...this.messages.filter((m) => !m.skipContext).map((m) => ({ role: m.role, content: m.content })),
-            { role: 'user', content: question }
-        ];
-
         this.addMessage('user', question);
         this.draftText = '';
         this.isLoading = true;
 
         try {
-            const response = await search({ conversation });
             if (session !== this.sessionId) return; // chat was reset while waiting
-            console.log(response)
-            this.addMessage('assistant', response.message);
-            // Publish the search barrister to the message channel for send to glAskGreensResult component
-            if(response.queryType == 'search'){
-                this.payload.barristers = response.barristers;
-                this.payload.isSet = true;
-                this.payload.chat = conversation;
-                this.handlePublish();
+            const res = this.identifyIntent(question);
+            let areasWithoutSubAreas = []
+            if(res.filters.practiceAreas?.length > 0){
+                const selectedAreas = res.filters.practiceAreas
+                selectedAreas.forEach((item) => {
+                    if(item.subAreas,length == 0){
+                        areasWithoutSubAreas.push({mainArea : item.mainArea , isDisplayed : false})
+                    }
+                });
             }
+            if(areasWithoutSubAreas.length > 0){ areasWithoutSubAreas[0].isDisplayed = true }
+            this.promptPractices = areasWithoutSubAreas
+        
+            console.log('promptPractices : ' + JSON.stringify(this.promptPractices))
+            this.addMessage('assistant', JSON.stringify(res));
             
         } catch (error) {
             if (session !== this.sessionId) return;
@@ -142,5 +148,113 @@ export default class GlAskGreens extends LightningElement {
                 chat.scrollTop = chat.scrollHeight;
             }
         }
+    }
+
+    identifyIntent(rawQuestion) {
+        const question = normalise(rawQuestion);
+        const qualificationAnyOf = [];
+        const barristerResult = identifyBarristerName(rawQuestion);
+        const practiceAreas = identifyPracticeAreaHierarchy(question);
+        const practiceAreaResult = identifyPracticeArea(question);
+        practiceAreaResult.practiceAreas.forEach(mainArea => {
+            const existingArea = practiceAreas.find(
+                item => item.mainArea === mainArea
+            );
+
+            if (!existingArea) {
+                practiceAreas.push({
+                    mainArea,
+                    subAreas: []
+                });
+            }
+        });
+
+        const genderMatches = findMatches(
+            question,
+            GENDER_RULES
+        );
+        const yearsFilter = identifyYears(question);
+        const qualifications = findQualificationMatches(question);
+        const clarification = identifyClarification(question);
+
+        const isBarristerSearch =
+                barristerResult.name !== null ||
+                barristerResult.suggestedName !== null ||
+                barristerResult.requiresClarification;
+
+        const hasPracticeArea = practiceAreas.some( area => area.mainArea || (area.subAreas && area.subAreas.length > 0));
+
+        const hasYearsFilter =
+            yearsFilter.minimumYearsAtBar !== null ||
+            yearsFilter.maximumYearsAtBar !== null ||
+            yearsFilter.exactYearsAtBar !== null;
+
+        const hasRecognizedAttribute =
+            barristerResult.name !== null ||
+            hasPracticeArea ||
+            genderMatches.length > 0 ||
+            hasYearsFilter ||
+            qualifications.length > 0;
+           
+        // Only ask for practice-area clarification if the hierarchy
+        // did not already identify a valid area or sub-area.
+        const needsPracticeAreaClarification =
+            practiceAreaResult.requiresClarification &&
+            !hasPracticeArea;
+
+        let requiresClarification = false;
+        let finalClarificationQuestion = null;
+
+        if (barristerResult.requiresClarification) {
+            requiresClarification = true;
+            finalClarificationQuestion =
+                barristerResult.clarificationQuestion;
+
+        } else if (needsPracticeAreaClarification) {
+            requiresClarification = true;
+            finalClarificationQuestion =
+                practiceAreaResult.clarificationQuestion;
+
+        } else if (clarification !== null) {
+            requiresClarification = true;
+            finalClarificationQuestion = clarification;
+
+        } else if (!hasRecognizedAttribute) {
+            // No supported search attribute was identified.
+            requiresClarification = true;
+            finalClarificationQuestion = GREENS_LIST_HELP_MESSAGE;
+        }
+
+        return {
+            intent: isBarristerSearch
+                ? 'BARRISTER_SEARCH'
+                : 'LIST_SEARCH',
+            operator: 'AND',
+            filters: {
+                barristerName: barristerResult.name,
+                suggestedBarristerName: null,
+                profileUrl: barristerResult.profileUrl,
+                practiceAreas: practiceAreas,
+                gender: genderMatches.length === 1
+                    ? genderMatches[0]
+                    : null,
+                minimumYearsAtBar: yearsFilter.minimumYearsAtBar,
+                minimumYearsExclusive: yearsFilter.minimumYearsExclusive,
+                maximumYearsAtBar: yearsFilter.maximumYearsAtBar,
+                maximumYearsExclusive: yearsFilter.maximumYearsExclusive,
+                exactYearsAtBar: yearsFilter.exactYearsAtBar,
+                qualifications,
+                qualificationAnyOf
+            },
+
+            requiresClarification,
+            clarificationQuestion: finalClarificationQuestion
+        };
+    }
+
+    handleSubAreasSelected(event) {
+        const { mainArea, subAreas, mode } = event.detail;
+
+        console.log(JSON.stringify(event.detail))
     }
 }

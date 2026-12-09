@@ -1,0 +1,50 @@
+<template>
+    <section class="practice" aria-labelledby="gl-agp-title">
+        <h3 id="gl-agp-title" class="title">
+            I&rsquo;ve recognised the main area as {mainArea}. Which sub-areas are relevant? Select one or more.
+        </h3>
+        <p class="help">Choose every sub-area that applies. Profiles must match all selected criteria.</p>
+
+        <template lwc:if={hasSubAreas}>
+            <div class="scroll">
+                <ul class="grid">
+                    <template for:each={tiles} for:item="tile">
+                        <li key={tile.name}>
+                            <button type="button" class={tile.tileClass} data-name={tile.name}
+                                aria-pressed={tile.ariaPressed} onclick={handleToggle}>
+                                <span class="name">{tile.name}</span>
+                                <span class="icon" aria-hidden="true">
+                                    <template lwc:if={tile.isSelected}>
+                                        <svg viewBox="0 0 24 24" width="16" height="16">
+                                            <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                    </template>
+                                    <template lwc:else>
+                                        <svg viewBox="0 0 24 24" width="16" height="16">
+                                            <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+                                        </svg>
+                                    </template>
+                                </span>
+                            </button>
+                        </li>
+                    </template>
+                </ul>
+            </div>
+        </template>
+        <template lwc:else>
+            <p class="empty">No sub-areas are listed for {mainArea}.</p>
+        </template>
+
+        <div class="actions">
+            <button type="button" class="btn btn-outline" onclick={handleNoPreference}>
+                No further preference &mdash; show all matches
+            </button>
+            <button type="button" class="btn btn-solid" disabled={isApplyDisabled} onclick={handleApply}>
+                <span>Apply selected sub-areas</span>
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                    <path d="M4 12h15m-6-6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </button>
+        </div>
+    </section>
+</template>

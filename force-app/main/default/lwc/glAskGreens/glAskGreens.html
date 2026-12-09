@@ -54,6 +54,18 @@
                 </div>
             </template>
 
+             <!-- Sub-area picker (shown after the main area is recognised) -->
+            <template for:each={promptPractices} for:item="obj">
+                <div key={obj}>
+                    <template lwc:if={obj.isDisplayed}>
+                        <c-gl-ask-greens-practice
+                            main-area={obj.mainArea}
+                            onsubareasselected={handleSubAreasSelected}>
+                        </c-gl-ask-greens-practice>
+                    </template>
+                </div>
+            </template>
+
             <!-- Typing indicator -->
             <template lwc:if={isLoading}>
                 <div class="message assistant-message" role="status" aria-label="Ask Greens is typing">
