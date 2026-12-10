@@ -25,6 +25,8 @@ public without sharing class GlBarristerSearch {
         @AuraEnabled public String gender { get; set; }
         @AuraEnabled public String az { get; set; }
         @AuraEnabled public String keyword { get; set; }
+        @AuraEnabled public List<String> areaOfPracticeAsk { get; set; } // This is used only Ask Greens Component
+        @AuraEnabled public List<String> barristerTypes { get; set; }
 
         public BarristerObj() {
             this.barristename = new List<String>();
@@ -34,6 +36,8 @@ public without sharing class GlBarristerSearch {
             this.gender = '';
             this.az = NONE;
             this.keyword = '';
+            this.areaOfPracticeAsk = new List<String>();
+            this.barristerTypes = new List<String>();
         }
     }
 
@@ -47,6 +51,7 @@ public without sharing class GlBarristerSearch {
             // Dynamic SOQL can only bind simple local variables (not filter.xxx)
             List<String> barristerNames = filter.barristename;
             List<String> areaIds = filter.areaOfPractice; // Area_of_Practice__c record Ids
+            List<String> areaIdsAsk = filter.areaOfPracticeAsk; // Area_of_Practice__c record Ids for Ask Greens
             String seniorityValue = 'Years at the bar ' + filter.seniority;
             String azPattern = filter.az + '%';
             String genderValue = filter.gender;
@@ -79,9 +84,29 @@ public without sharing class GlBarristerSearch {
                 query += ' AND Gender__c = :genderValue';
             }
 
+            if(areaIdsAsk != null && !areaIdsAsk.isEmpty()) {
+                Set<Id> contactIds = new Set<Id>();
+                for (AggregateResult result : [
+                        SELECT ContactId__c
+                        FROM Barrister_Practice__c
+                        WHERE Area_of_Practice_Id__c IN :areaIdsAsk GROUP BY ContactId__c
+                        HAVING COUNT(Id) = :areaIdsAsk.size()
+                ]) {
+                    contactIds.add((Id) result.get('ContactId__c'));
+                }
+                query += ' AND Id IN :contactIds';
+            }
+
             String typeClause = BARRISTER_TYPE_FILTERS.get(filter.barristerType);
             if (typeClause != null) {
                 query += typeClause;
+            }
+
+            // For Ask Greens, multiple barrister types can be selected, so add a clause for each one
+            for (String type : filter.barristerTypes) {
+                if (BARRISTER_TYPE_FILTERS.containsKey(type)) {
+                    query += BARRISTER_TYPE_FILTERS.get(type);
+                }
             }
 
             // Profile__c is a rich text area (cannot be filtered in SOQL), so find the Ids with SOSL first

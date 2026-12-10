@@ -514,7 +514,8 @@ export const GENDER_RULES = [
             /\bfemale\b/i,
             /\bwoman\b/i,
             /\bwomen\b/i
-        ]
+        ],
+        keywords: ['female', 'woman', 'women']
     },
     {
         value: 'Male',
@@ -522,7 +523,8 @@ export const GENDER_RULES = [
             /\bmale\b/i,
             /\bman\b/i,
             /\bmen\b/i
-        ]
+        ],
+        keywords: ['male', 'man', 'men']
     }
 ];
 
@@ -536,18 +538,12 @@ export const QUALIFICATION_RULES = [
         ]
     },
     {
-        value: 'Nationally Accredited Mediator',
-        terms: ['nationally accredited mediator', 'national accreditation', 'nam'],
+        value: 'Accredited Mediator',
+        terms: ['accredited mediator', 'accredited as mediator', 'nationally accredited mediator', 'national accreditation', 'nam'],
         patterns: [
             /\bnationally accredited mediator\b/i,
             /\bnational accreditation\b/i,
-            /\bnam\b/i
-        ]
-    },
-    {
-        value: 'Accredited Mediator',
-        terms: ['accredited mediator', 'accredited as mediator'],
-        patterns: [
+            /\bnam\b/i,
             /\baccredited mediator\b/i,
             /\baccredited as mediator\b/i
         ]
@@ -1690,4 +1686,53 @@ export function findQualificationMatches(question) {
     });
 
     return [...new Set(matches)];
+}
+
+export function findGenderMatches(question) {
+    const matches = new Set();
+
+    // First: Exact matching
+    GENDER_RULES.forEach(rule => {
+        const exactMatch = rule.patterns.some(pattern =>
+            pattern.test(question)
+        );
+
+        if (exactMatch) {
+            matches.add(rule.value);
+        }
+    });
+
+    // If exact match found, return it.
+    if (matches.size > 0) {
+        return [...matches];
+    }
+
+    // Second: Fuzzy matching for spelling mistakes
+    const words = question.toLowerCase().match(/\b[a-z]+\b/g) || [];
+
+    GENDER_RULES.forEach(rule => {
+        const matched = rule.keywords.some(keyword => {
+            return words.some(word => {
+                // Avoid fuzzy matching very short words.
+                if (word.length < 4 || keyword.length < 4) {
+                    return false;
+                }
+
+                const distance = this.levenshteinDistance(
+                    word,
+                    keyword
+                );
+
+                const allowedDistance = keyword.length <= 5 ? 1 : 2;
+
+                return distance <= allowedDistance;
+            });
+        });
+
+        if (matched) {
+            matches.add(rule.value);
+        }
+    });
+
+    return [...matches];
 }

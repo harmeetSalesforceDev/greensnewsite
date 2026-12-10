@@ -2,8 +2,11 @@ import { LightningElement, track , wire} from 'lwc';
 import search from '@salesforce/apex/BarristerSmartSearchController.search';
 import { publish, MessageContext } from 'lightning/messageService';
 import ASK_GREEN_RES from '@salesforce/messageChannel/askGreensRes__c'
-import { GENDER_RULES , GREENS_LIST_HELP_MESSAGE } from 'c/askGreensUtility';
-import {normalise, identifyBarristerName, identifyPracticeAreaHierarchy, identifyPracticeArea, findMatches, identifyYears, findQualificationMatches , identifyClarification} from 'c/askGreensUtility';
+import getBarristers from '@salesforce/apex/GlBarristerListingController.getBarristers';
+import getAreasOfPractice from '@salesforce/apex/GlBarristerListingController.getAreasOfPractice';
+import searchBarristers from '@salesforce/apex/GlBarristerSearch.getInitialFilters';
+import { GREENS_LIST_HELP_MESSAGE } from 'c/askGreensUtility';
+import {normalise, identifyBarristerName, identifyPracticeAreaHierarchy, identifyPracticeArea, findMatches, identifyYears, findQualificationMatches , identifyClarification , findGenderMatches} from 'c/askGreensUtility';
 
 const SUGGESTIONS = [
     'Find Former Judges',
@@ -15,9 +18,11 @@ export default class GlAskGreens extends LightningElement {
     @track messages = []; // {id, role, content, cssClass, skipContext}
     draftText = '';
     isLoading = false;
-
+    none = '-None-';
+    intent = {}
     sessionId = 0; // changes on reset so a late reply from the old chat is ignored
     shouldScroll = false;
+    searchFilters = {}
     @track payload = {
         barristers: [],
         isSet: false,
@@ -41,6 +46,17 @@ export default class GlAskGreens extends LightningElement {
     detectedMainArea = '';        // e.g. 'Criminal' (set when the main area is recognised)
     showPracticePicker = false;   // true while the picker is on screen
     practiceCriteria = null;      // { mainArea, subAreas, mode } sent to the search step
+
+    //-------------- Getting Barristers and Area of Practice from the Apex class ---------------
+    pageName = 'barristerPage';
+    barristersData = [];
+    areasOfPracticeData = [];
+
+    connectedCallback() {
+        this.getBarristers();
+        this.getAreasOfPractice();
+    }
+
 
     // ---------- Input ----------
     handleInputChange(event) {
@@ -76,19 +92,47 @@ export default class GlAskGreens extends LightningElement {
             if (session !== this.sessionId) return; // chat was reset while waiting
             const res = this.identifyIntent(question);
             let areasWithoutSubAreas = []
+            let promptSubAreas = []
             if(res.filters.practiceAreas?.length > 0){
                 const selectedAreas = res.filters.practiceAreas
                 selectedAreas.forEach((item) => {
-                    if(item.subAreas,length == 0){
+                    if(item.subAreas.length == 0){
+                        // If the main area is recognised but no sub-area is recognised, then we will prompt the user to select a sub-area from the recognised main area.
                         areasWithoutSubAreas.push({mainArea : item.mainArea , isDisplayed : false})
+                    }else{
+                        // If the main area is recognised and sub-areas are recognised, then we will use the recognised sub-areas for the search.
+                        promptSubAreas = promptSubAreas.concat(item.subAreas)
                     }
                 });
             }
-            if(areasWithoutSubAreas.length > 0){ areasWithoutSubAreas[0].isDisplayed = true }
+
+            // Mapping the actual sub-area names to their corresponding IDs from the areasOfPracticeData
+            let subAreasIds = []
+            promptSubAreas.forEach((item) => {
+                let practiceObj = this.areasOfPracticeData.find((area) => area.name === item);
+                if(practiceObj){
+                    subAreasIds.push(practiceObj.id);
+                }
+            });
             this.promptPractices = areasWithoutSubAreas
-        
-            console.log('promptPractices : ' + JSON.stringify(this.promptPractices))
-            this.addMessage('assistant', JSON.stringify(res));
+            this.intent = res;
+
+            const filters = {
+                areaOfPracticeAsk : subAreasIds,
+                gender            : (this.intent.filters.gender == null) ? this.none : this.intent.filters.gender,
+                barristerTypes     : this.intent.filters.qualifications
+            }
+            console.log('filters : ' + JSON.stringify(filters))
+            console.log('Response ' + JSON.stringify(res))
+            this.searchFilters = filters
+            if(areasWithoutSubAreas.length > 0){ 
+                areasWithoutSubAreas[0].isDisplayed = true 
+                return;
+            }
+            
+            await this.runSearch();
+
+            //this.addMessage('assistant', JSON.stringify(res));
             
         } catch (error) {
             if (session !== this.sessionId) return;
@@ -169,10 +213,7 @@ export default class GlAskGreens extends LightningElement {
             }
         });
 
-        const genderMatches = findMatches(
-            question,
-            GENDER_RULES
-        );
+        const genderMatches = findGenderMatches(question);
         const yearsFilter = identifyYears(question);
         const qualifications = findQualificationMatches(question);
         const clarification = identifyClarification(question);
@@ -252,9 +293,57 @@ export default class GlAskGreens extends LightningElement {
         };
     }
 
-    handleSubAreasSelected(event) {
+    async handleSubAreasSelected(event) {
         const { mainArea, subAreas, mode } = event.detail;
+        let subAreasIds = []
+        subAreas.forEach((item) => {
+           let practiceObj = this.areasOfPracticeData.find((area) => area.name === item);
+           if(practiceObj){
+               subAreasIds.push(practiceObj.id);
+           }
+        });
 
         console.log(JSON.stringify(event.detail))
+        console.log('subAreasIds : ' + JSON.stringify(subAreasIds))
+        this.searchFilters.areaOfPracticeAsk = this.searchFilters.areaOfPracticeAsk.concat(subAreasIds)
+        console.log('searchFilters after area of practice : ' + JSON.stringify(this.searchFilters))
+        await this.runSearch();
+    }
+
+    async runSearch() {
+         try {
+        const data = await searchBarristers({ jsonString: JSON.stringify(this.searchFilters) });  
+        console.log('glBarristerListing: search resultss', JSON.stringify(data));
+        this.payload.barristers = data;
+        this.payload.isSet = true;
+        this.payload.chat = this.draftText;
+        this.handlePublish();
+        } catch (e) {
+            console.error('glBarristerListing: search error', e);
+        } 
+    }
+
+
+
+    
+
+    async getBarristers() {
+        try{
+            const data = await getBarristers({ searchTerm: '' });
+            this.barristersData = data;
+            console.log('Barristers : ' + JSON.stringify(data))
+        }catch(error){
+            console.log('Error in getBarristers : ' + JSON.stringify(error))
+        }
+    }
+
+    async getAreasOfPractice() {
+        try{
+            const data = await getAreasOfPractice({ searchTerm: '' });
+            this.areasOfPracticeData = data;
+            console.log('Areas of Practice : ' + JSON.stringify(data))
+        }catch(error){
+            console.log('Error in getAreasOfPractice : ' + JSON.stringify(error))
+        }
     }
 }
