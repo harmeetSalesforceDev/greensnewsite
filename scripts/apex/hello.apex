@@ -32,3 +32,8 @@ System.debug('Query size Contacts: ' + conList.size());
 For(Contact con : conList){
     System.debug(con.Name);
 }
+
+
+Integer i = 23;
+i = null;
+System.debug('The value of i is: ' + i);

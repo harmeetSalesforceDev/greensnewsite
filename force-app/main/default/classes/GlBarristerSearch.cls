@@ -25,8 +25,12 @@ public without sharing class GlBarristerSearch {
         @AuraEnabled public String gender { get; set; }
         @AuraEnabled public String az { get; set; }
         @AuraEnabled public String keyword { get; set; }
-        @AuraEnabled public List<String> areaOfPracticeAsk { get; set; } // This is used only Ask Greens Component
+        // This below isused only for Ask Greens Component
+        @AuraEnabled public List<String> areaOfPracticeAsk { get; set; } 
         @AuraEnabled public List<String> barristerTypes { get; set; }
+        @AuraEnabled public Integer minimumYearsAtBar { get; set; }
+        @AuraEnabled public Integer maximumYearsAtBar { get; set; }
+        @AuraEnabled public Integer exactYearsAtBar { get; set; }
 
         public BarristerObj() {
             this.barristename = new List<String>();
@@ -38,6 +42,9 @@ public without sharing class GlBarristerSearch {
             this.keyword = '';
             this.areaOfPracticeAsk = new List<String>();
             this.barristerTypes = new List<String>();
+            this.minimumYearsAtBar = null;
+            this.maximumYearsAtBar = null;
+            this.exactYearsAtBar = null;
         }
     }
 
@@ -56,6 +63,9 @@ public without sharing class GlBarristerSearch {
             String azPattern = filter.az + '%';
             String genderValue = filter.gender;
             Set<Id> keywordIds = new Set<Id>();
+            Integer minimumYearsAtBar = filter.minimumYearsAtBar;
+            Integer maximumYearsAtBar = filter.maximumYearsAtBar;   
+            Integer exactYearsAtBar = filter.exactYearsAtBar;
 
             String query =
                 'SELECT Id, Name, Barrister_Photo_Small__c, Bar_Role_Date__c, QC_Date__c ' +
@@ -82,6 +92,18 @@ public without sharing class GlBarristerSearch {
 
             if (isSelected(filter.gender)) {
                 query += ' AND Gender__c = :genderValue';
+            }
+
+            if (minimumYearsAtBar != null) {
+                query += ' AND Barrister_Duration_2__c >= :minimumYearsAtBar';
+            }
+
+            if (maximumYearsAtBar != null) {
+                query += ' AND Barrister_Duration_2__c <= :maximumYearsAtBar';
+            }
+
+            if (exactYearsAtBar != null) {
+                query += ' AND Barrister_Duration_2__c = :exactYearsAtBar';
             }
 
             if(areaIdsAsk != null && !areaIdsAsk.isEmpty()) {

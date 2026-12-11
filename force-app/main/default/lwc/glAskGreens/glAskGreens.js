@@ -120,7 +120,10 @@ export default class GlAskGreens extends LightningElement {
             const filters = {
                 areaOfPracticeAsk : subAreasIds,
                 gender            : (this.intent.filters.gender == null) ? this.none : this.intent.filters.gender,
-                barristerTypes     : this.intent.filters.qualifications
+                barristerTypes    : this.intent.filters.qualifications,
+                minimumYearsAtBar : this.intent.filters.minimumYearsAtBar,
+                maximumYearsAtBar : this.intent.filters.maximumYearsAtBar,
+                exactYearsAtBar   : this.intent.filters.exactYearsAtBar
             }
             console.log('filters : ' + JSON.stringify(filters))
             console.log('Response ' + JSON.stringify(res))
@@ -158,6 +161,8 @@ export default class GlAskGreens extends LightningElement {
         this.draftText = '';
         this.isLoading = false;
         this.payload.isSet = false;
+        this.searchFilters = {}
+        this.promptPractices = []
         this.handlePublish();
     }
 
@@ -307,6 +312,12 @@ export default class GlAskGreens extends LightningElement {
         console.log('subAreasIds : ' + JSON.stringify(subAreasIds))
         this.searchFilters.areaOfPracticeAsk = this.searchFilters.areaOfPracticeAsk.concat(subAreasIds)
         console.log('searchFilters after area of practice : ' + JSON.stringify(this.searchFilters))
+        // When user demands for multiple areas in one prompt here this logic again call the glAskGreensPractice component to ask the user select its sub-areas.
+        this.promptPractices = this.promptPractices.filter((item) => item.isDisplayed == false)
+        if(this.promptPractices.length > 0){ 
+            this.promptPractices[0].isDisplayed = true 
+            return;
+        }
         await this.runSearch();
     }
 

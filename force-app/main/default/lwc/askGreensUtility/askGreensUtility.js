@@ -899,169 +899,129 @@ export function findMatches(question, rules) {
         .map((rule) => rule.value);
 }
 
+
 export function identifyYears(question) {
-        const q = normalise(question);
-        let match;
+    const q = normalise(question);
 
-        const result = {
-            minimumYearsAtBar: null,
-            minimumYearsExclusive: false,
-            maximumYearsAtBar: null,
-            maximumYearsExclusive: false,
-            exactYearsAtBar: null
-        };
+    const result = {
+        minimumYearsAtBar: null,
+        minimumYearsExclusive: false,
+        maximumYearsAtBar: null,
+        maximumYearsExclusive: false,
+        exactYearsAtBar: null
+    };
 
-        // Supports optional wording after the number:
-        // "10 years of experience"
-        // "10 years at the Bar"
-        // "10 years relevant experience"
-        const yearSuffix =
-            String.raw`\s*(?:years?|yrs?)(?:\s+(?:of\s+)?(?:relevant\s+)?(?:legal\s+)?experience|\s+at\s+the\s+bar)?`;
+    const yearSuffix =
+        String.raw`\s*(?:years?|yrs?)(?:\s+(?:of\s+)?(?:relevant\s+)?(?:legal\s+)?experience|\s+at\s+the\s+bar)?`;
 
-        // 1. Between X and Y years
-        match = q.match(
-            /\bbetween\s+(\d+)\s+(?:and|to|-)\s+(\d+)\s*(?:years?|yrs?)\b/i
-        );
+    // 1. Between X and Y years
+    let match = q.match(
+        /\bbetween\s+(\d+)\s+(?:and|to|-)\s+(\d+)\s*(?:years?|yrs?)\b/i
+    );
 
-        if (match) {
-            result.minimumYearsAtBar = Number(match[1]);
-            result.maximumYearsAtBar = Number(match[2]);
-            return result;
-        }
+    if (match) {
+        result.minimumYearsAtBar = Number(match[1]);
+        result.maximumYearsAtBar = Number(match[2]);
+        return result;
+    }
 
-        // 2. More than / over / greater than X years
-        // Strictly greater than X
-        match = q.match(
-            new RegExp(
+    // 2. Exactly X years
+    match = q.match(
+        new RegExp(
+            String.raw`\b(?:exactly|equal\s+to|equals?|precisely|precise(?:ly)?|just)\s+(\d+)${yearSuffix}`,
+            'i'
+        )
+    );
+
+    if (match) {
+        const years = Number(match[1]);
+        result.minimumYearsAtBar = years;
+        result.maximumYearsAtBar = years;
+        result.exactYearsAtBar = years;
+        return result;
+    }
+
+    // 3. Find minimum experience
+    const minimumRules = [
+        {
+            regex: new RegExp(
                 String.raw`\b(?:more\s+than|over|greater\s+than|above|exceeding|beyond|in\s+excess\s+of)\s+(\d+)${yearSuffix}`,
                 'i'
-            )
-        );
-
-        if (match) {
-            result.minimumYearsAtBar = Number(match[1]);
-            result.minimumYearsExclusive = true;
-            return result;
-        }
-
-        // 3. Less than / under / below X years
-        // Strictly less than X
-        match = q.match(
-            new RegExp(
-                String.raw`\b(?:less\s+than|fewer\s+than|under|below)\s+(\d+)${yearSuffix}`,
-                'i'
-            )
-        );
-
-        if (match) {
-            result.maximumYearsAtBar = Number(match[1]);
-            result.maximumYearsExclusive = true;
-            return result;
-        }
-
-        // 4. At least / minimum / no less than X years
-        // Greater than or equal to X
-        match = q.match(
-            new RegExp(
+            ),
+            exclusive: true
+        },
+        {
+            regex: new RegExp(
                 String.raw`\b(?:at\s+least|minimum(?:\s+of)?|no\s+less\s+than|not\s+less\s+than|greater\s+than\s+or\s+equal\s+to|at\s+minimum)\s+(\d+)${yearSuffix}`,
                 'i'
-            )
-        );
+            ),
+            exclusive: false
+        },
+        {
+            regex: /\b(\d+)\s*(?:years?|yrs?)\s+(?:or\s+more|and\s+above|or\s+above|minimum|at\s+least)\b/i,
+            exclusive: false
+        },
+        {
+            regex: /\b(\d+)\s*\+\s*(?:years?|yrs?)\b/i,
+            exclusive: false
+        },
+        {
+            regex: /\b(\d+)\s+or\s+more\s+(?:years?|yrs?)\b/i,
+            exclusive: false
+        }
+    ];
+
+    for (const rule of minimumRules) {
+        match = q.match(rule.regex);
 
         if (match) {
             result.minimumYearsAtBar = Number(match[1]);
-            return result;
+            result.minimumYearsExclusive = rule.exclusive;
+            break;
         }
+    }
 
-        // 5. Up to / no more than / at most X years
-        // Less than or equal to X
-        match = q.match(
-            new RegExp(
+    // 4. Find maximum experience
+    const maximumRules = [
+        {
+            regex: new RegExp(
+                String.raw`\b(?:less\s+than|fewer\s+than|under|below)\s+(\d+)${yearSuffix}`,
+                'i'
+            ),
+            exclusive: true
+        },
+        {
+            regex: new RegExp(
                 String.raw`\b(?:up\s+to|no\s+more\s+than|not\s+more\s+than|at\s+most|maximum(?:\s+of)?|less\s+than\s+or\s+equal\s+to)\s+(\d+)${yearSuffix}`,
                 'i'
-            )
-        );
+            ),
+            exclusive: false
+        },
+        {
+            regex: /\b(\d+)\s*(?:years?|yrs?)\s+(?:or\s+less|or\s+below|and\s+below|maximum|at\s+most)\b/i,
+            exclusive: false
+        },
+        {
+            regex: /\b(\d+)\s+or\s+less\s+(?:years?|yrs?)\b/i,
+            exclusive: false
+        }
+    ];
+
+    for (const rule of maximumRules) {
+        match = q.match(rule.regex);
 
         if (match) {
             result.maximumYearsAtBar = Number(match[1]);
-            return result;
+            result.maximumYearsExclusive = rule.exclusive;
+            break;
         }
+    }
 
-        // 6. X years or more / X years and above
-        match = q.match(
-            /\b(\d+)\s*(?:years?|yrs?)\s+(?:or\s+more|and\s+above|or\s+above|minimum|at\s+least)\b/i
-        );
-
-        if (match) {
-            result.minimumYearsAtBar = Number(match[1]);
-            return result;
-        }
-
-        // 7. X years or less / X years maximum
-        match = q.match(
-            /\b(\d+)\s*(?:years?|yrs?)\s+(?:or\s+less|or\s+below|and\s+below|maximum|at\s+most)\b/i
-        );
-
-        if (match) {
-            result.maximumYearsAtBar = Number(match[1]);
-            return result;
-        }
-
-        // 8. X+ years
-        match = q.match(
-            /\b(\d+)\s*\+\s*(?:years?|yrs?)\b/i
-        );
-
-        if (match) {
-            result.minimumYearsAtBar = Number(match[1]);
-            return result;
-        }
-
-        // 9. X or more years
-        match = q.match(
-            /\b(\d+)\s+or\s+more\s+(?:years?|yrs?)\b/i
-        );
-
-        if (match) {
-            result.minimumYearsAtBar = Number(match[1]);
-            return result;
-        }
-
-        // 10. X or less years
-        match = q.match(
-            /\b(\d+)\s+or\s+less\s+(?:years?|yrs?)\b/i
-        );
-
-        if (match) {
-            result.maximumYearsAtBar = Number(match[1]);
-            return result;
-        }
-
-        // 11. Exactly / equal to / precisely X years
-        match = q.match(
-            new RegExp(
-                String.raw`\b(?:exactly|equal\s+to|equals?|precisely|precise(?:ly)?|just)\s+(\d+)${yearSuffix}`,
-                'i'
-            )
-        );
-
-        if (match) {
-            const years = Number(match[1]);
-
-            result.minimumYearsAtBar = years;
-            result.maximumYearsAtBar = years;
-            result.exactYearsAtBar = years;
-
-            return result;
-        }
-
-        // 12. Direct experience wording:
-        // "having experience of 10 years"
-        // "having 10 years of experience"
-        // "with 10 years experience"
-        // "experience of 10 years"
-        // "10 years of experience"
-        // "10 years at the Bar"
+    // 5. Direct experience wording, only when no comparator was found
+    if (
+        result.minimumYearsAtBar === null &&
+        result.maximumYearsAtBar === null
+    ) {
         match = q.match(
             new RegExp(
                 String.raw`\b(?:(?:having|has|have|with|possessing)\s+(?:(?:an?\s+)?experience\s+of\s+)?|experience\s+(?:of|with)\s+)?(\d+)${yearSuffix}`,
@@ -1075,12 +1035,12 @@ export function identifyYears(question) {
             result.minimumYearsAtBar = years;
             result.maximumYearsAtBar = years;
             result.exactYearsAtBar = years;
-
-            return result;
         }
-
-        return result;
     }
+
+    return result;
+}
+
 
 
 
