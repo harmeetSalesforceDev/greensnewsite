@@ -16,6 +16,11 @@
     font-family: 'Salesforce Sans', Arial, sans-serif;
 }
 
+.filter-container {
+    height: 500px;
+    scroll-behavior: smooth;
+}
+
 p,
 h2,
 ul {
@@ -274,4 +279,48 @@ ul {
     .heading { font-size: 1.4rem; }
     .chat { max-height: 20rem; }
     .message { max-width: 100%; }
+}
+
+/* ---- View matching profiles ---- */
+.view {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 1.1rem;
+    padding: 1.3rem 1.25rem;
+    background: #f2f8e8;
+    border: 1px solid var(--gl-green);
+    color: var(--gl-navy);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+.view:hover {
+    background: #e8f3d6;
+}
+.view svg {
+    transition: transform 0.2s ease;
+}
+.view:hover svg {
+    transform: translateX(4px);
+}
+.view:focus-visible {
+    outline: 2px solid var(--gl-navy);
+    outline-offset: 2px;
+}
+
+.banner {
+    padding: 8px 9px;
+    background: #eef3e8;
+    border-left: 4px solid var(--gl-green);
+    color: var(--gl-navy);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 1rem;
+    line-height: 1.5;
 }

@@ -1058,20 +1058,12 @@ export function identifyClarification(question) {
     ) {
         return 'Did you mean Taxation and Revenue Law as an area of practice?';
     }
-
-    if (
-        /\bsenior\b/i.test(question) &&
-        !/\b(?:senior counsel|experienced junior)\b/i.test(question)
-    ) {
-        return 'Do you mean Senior Counsel or an experienced junior barrister?';
-    }
-
     return null;
 }
 
-export function extractNameCandidate(question) {
+export function extractNameCandidate(question , barristerData) {
         // First check whether any complete known name exists
-        const exactMatches = BARRISTER_NAMES.filter(item =>
+        const exactMatches = barristerData.filter(item =>
             new RegExp(
                 `\\b${normalise(item.name).replace(
                     /[.*+?^${}()|[\]\\]/g,
@@ -1094,26 +1086,45 @@ export function extractNameCandidate(question) {
         // Only extract a possible name when the prompt
         // contains a person-name context.
         const patterns = [
+            // Conversational questions:
+            // Is Harmeet is the former judge?
+            // Is Harmeet Singh a former judge?
+            // Who is Harmeet Singh?
+            /^(?:is|was|does|did|has|have)\s+([a-z]+(?:\s+[a-z]+){0,2}?)(?=\s+(?:is|was|does|did|has|have|a|an|the|former|judge|silk|senior|junior|mediator|arbitrator|reader)\b|[?.!,]|$)/i,
+
+            /\bwho is\s+([a-z]+(?:\s+[a-z]+){0,2}?)(?=\s+(?:a|an|the|former|judge)\b|[?.!,]|$)/i,
+
+            // Explicit person-name context
             /\bbarrister\s+([a-z]+(?:\s+[a-z]+){0,3})\b/i,
             /\bnamed\s+([a-z]+(?:\s+[a-z]+){0,3})\b/i,
             /\bcalled\s+([a-z]+(?:\s+[a-z]+){0,3})\b/i,
             /\bname is\s+([a-z]+(?:\s+[a-z]+){0,3})\b/i,
+
+            // Search requests
             /\b(?:find|search for|show me|looking for)\s+(?:the\s+)?([a-z]+(?:\s+[a-z]+){0,2})\b/i,
-            /\bis\s+([a-z]+(?:\s+[a-z]+){1,3})\s+(?:a|an|the)\b/i,
-            /\babout\s+([a-z]+(?:\s+[a-z]+){1,3})\b/i
+
+            /\babout\s+([a-z]+(?:\s+[a-z]+){0,2})\b/i
         ];
 
-        const ignoredWords = new Set([
-            'the', 'former', 'judge', 'female', 'male',
-            'criminal', 'family', 'commercial', 'taxation',
-            'construction', 'employment', 'industrial',
-            'environment', 'planning', 'experienced',
-            'senior', 'junior', 'mediator', 'arbitrator',
-            'reader', 'readers', 'expert', 'experts',
-            'specialist', 'specialists', 'law', 'barrister',
-            'barristers', 'with', 'who', 'me', 'a', 'an'
+       
+           const ignoredWords = new Set([
+                'the', 'former', 'judge', 'female', 'male',
+                'is', 'are', 'was', 'were', 'does', 'did',
+                'has', 'have', 'who', 'what', 'which',
+                'a', 'an', 'and', 'or', 'of', 'for',
+                'silk', 'silks',
+                'senior', 'junior',
+                'mediator', 'mediators',
+                'arbitrator', 'arbitrators',
+                'reader', 'readers',
+                'criminal', 'family', 'commercial', 'taxation',
+                'construction', 'employment', 'industrial',
+                'environment', 'planning', 'experienced',
+                'expert', 'experts', 'specialist', 'specialists',
+                'law', 'barrister', 'barristers',
+                'with', 'me'
         ]);
-
+    
         for (const pattern of patterns) {
             const match = question.match(pattern);
 
@@ -1227,9 +1238,9 @@ export function getNameMatchScore(candidate, fullName) {
         return totalScore / candidateWords.length;
     }
 
-export function identifyBarristerName(rawQuestion) {
+export function identifyBarristerName(rawQuestion , barristerData) {
         const question = normalise(rawQuestion);
-        const extracted = extractNameCandidate(question);
+        const extracted = extractNameCandidate(question , barristerData);
 
         if (!extracted.candidate) {
             return {
@@ -1259,7 +1270,7 @@ export function identifyBarristerName(rawQuestion) {
         const candidate = extracted.candidate;
 
         // Exact match
-        const exactMatch = BARRISTER_NAMES.find(item =>
+        const exactMatch = barristerData.find(item =>
             normalise(item.name) === normalise(candidate)
         );
 
@@ -1275,7 +1286,7 @@ export function identifyBarristerName(rawQuestion) {
         }
 
         // Fuzzy match
-        const possibleMatches = BARRISTER_NAMES
+        const possibleMatches = barristerData
             .map(item => ({
                 ...item,
                 score: getNameMatchScore(candidate, item.name)
@@ -1354,36 +1365,133 @@ export function isPracticeAreaTypoMatch(inputWord, targetWord) {
         similarity >= 0.70;
 }
 
+export function isSubAreaWordMatch(inputWord, targetWord) {
+    const input = normalise(inputWord);
+    const target = normalise(targetWord);
+
+    // Exact match
+    if (input === target) {
+        return true;
+    }
+
+    // Allow incomplete words, e.g. "insur" -> "insurance"
+    if (input.length >= 3 && target.startsWith(input)) {
+        return true;
+    }
+
+    // Avoid fuzzy matching short/common words.
+    if (input.length < 5 || target.length < 5) {
+        return false;
+    }
+
+    // Reuse your existing typo-matching logic.
+    return isPracticeAreaTypoMatch(input, target);
+}
+
+export function getSubAreaMatchScore(question, subArea) {
+    const ignoredWords = new Set([
+        'who', 'does', 'do', 'find', 'show', 'get',
+        'me', 'a', 'an', 'the', 'for', 'with',
+        'and', 'or', 'in', 'on', 'of', 'to',
+        'barrister', 'barristers', 'lawyer', 'lawyers',
+        'expert', 'specialist', 'specialists',
+        'area', 'practice', 'years', 'year', 'bar',
+         'law' // Added this
+    ]);
+
+    const inputWords = normalise(question)
+        .split(/\s+/)
+        .filter(word =>
+            word.length >= 3 && !ignoredWords.has(word)
+        );
+
+    const targetWords = normalise(subArea).split(/\s+/);
+
+    let totalScore = 0;
+
+    inputWords.forEach(inputWord => {
+        let bestScore = 0;
+
+        targetWords.forEach(targetWord => {
+            if (inputWord === targetWord) {
+                bestScore = Math.max(bestScore, 1);
+            } else if (
+                inputWord.length >= 3 &&
+                targetWord.startsWith(inputWord)
+            ) {
+                bestScore = Math.max(bestScore, 0.9);
+            } else if (
+                isPracticeAreaTypoMatch(inputWord, targetWord)
+            ) {
+                bestScore = Math.max(bestScore, 0.8);
+            }
+        });
+
+        totalScore += bestScore;
+    });
+
+    return totalScore;
+}
+
+
+
+
 export function identifyPracticeAreaHierarchy(question) {
     const normalizedQuestion = normalise(question);
-    const matchedAreas = new Map();
+    const questionWords = normalizedQuestion.split(/\s+/);
 
-    // Step 1: Exact sub-area matching only
+    const matchedAreas = new Map();
+    
+   // Step 1: Match sub-areas using partial words and spelling tolerance.
+    const subAreaMatches = [];
+
     PRACTICE_AREA_HIERARCHY.forEach(area => {
         area.subAreas.forEach(subArea => {
-            const normalizedSubArea = normalise(subArea);
-
-            const escapedSubArea = normalizedSubArea.replace(
-                /[.*+?^${}()|[\]\\]/g,
-                '\\$&'
+            const score = getSubAreaMatchScore(
+                normalizedQuestion,
+                subArea
             );
 
-            const regex = new RegExp(
-                `\\b${escapedSubArea}\\b`,
-                'i'
-            );
+            if (score > 0) {
+                const normalizedSubArea = normalise(subArea);
+                const normalizedInput = normalise(normalizedQuestion);
 
-            if (regex.test(normalizedQuestion)) {
-                if (!matchedAreas.has(area.mainArea)) {
-                    matchedAreas.set(area.mainArea, new Set());
-                }
-
-                matchedAreas.get(area.mainArea).add(subArea);
+                subAreaMatches.push({
+                    mainArea: area.mainArea,
+                    subArea,
+                    score,
+                    exactMatch: normalizedInput.includes(normalizedSubArea)
+                });
             }
         });
     });
 
-    // Step 2: Exact main-area matching
+    // Keep only the single best match.
+    if (subAreaMatches.length) {
+        subAreaMatches.sort((a, b) => {
+            // Prefer an exact sub-area match.
+            if (a.exactMatch !== b.exactMatch) {
+                return Number(b.exactMatch) - Number(a.exactMatch);
+            }
+
+            // Then prefer the highest score.
+            if (a.score !== b.score) {
+                return b.score - a.score;
+            }
+
+            // If scores are equal, prefer the shorter sub-area name.
+            return a.subArea.length - b.subArea.length;
+        });
+
+        const bestMatch = subAreaMatches[0];
+
+        matchedAreas.set(
+            bestMatch.mainArea,
+            new Set([bestMatch.subArea])
+        );
+    }
+
+    // Step 2: Match main practice areas (existing behaviour).
     const mainAreaMatches = findMatches(
         normalizedQuestion,
         PRACTICE_AREAS
@@ -1395,7 +1503,7 @@ export function identifyPracticeAreaHierarchy(question) {
         }
     });
 
-    // Step 3: Return hierarchy
+    // Step 3: Return the hierarchy.
     return Array.from(matchedAreas.entries()).map(
         ([mainArea, subAreas]) => ({
             mainArea,
@@ -1524,6 +1632,19 @@ export function identifyPracticeArea(question) {
     const candidate = extractPracticeAreaCandidate(
         normalisedQuestion
     );
+
+    // These are qualifications/seniority terms, not practice areas.
+        const qualificationOnlyCandidate =
+            /^(?:senior|junior|silk|reader|readers|mediator|mediators|arbitrator|arbitrators|former judge)(?:\s+barristers?)?$/i
+                .test(candidate || '');
+
+        if (qualificationOnlyCandidate) {
+            return {
+                practiceAreas: [],
+                requiresClarification: false,
+                clarificationQuestion: null
+            };
+        }
 
     if (!candidate) {
         return {

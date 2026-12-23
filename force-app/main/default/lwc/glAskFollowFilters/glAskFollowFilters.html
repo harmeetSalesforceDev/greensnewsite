@@ -1,0 +1,40 @@
+<template>
+    <section class="follow" aria-label="Refine your search">
+        <!-- "I've applied ..." banner (after a change) -->
+        <template lwc:if={appliedMessage}>
+            <p class="banner" role="status">{appliedMessage}</p>
+        </template>
+
+        <!-- Result count (number comes from the parent) -->
+        <template lwc:if={hasCount}>
+            <p class="count" role="status" aria-live="polite">
+                I found {profileCount} barristers meeting the criteria. All matching profiles are displayed alphabetically below; none is ranked or recommended.
+            </p>
+            <p class="count" role="status" aria-live="polite">
+                Results updated &mdash; <strong>{profileCount}</strong> {matchText} your search.
+            </p>
+        </template>
+
+        <button type="button" class="view" onclick={handleViewProfiles}>
+            <span>View matching profiles</span>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path d="M4 12h15m-6-6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+        </button>
+
+        <p class="kicker">Suggested follow-up filters</p>
+
+        <div class="grid">
+            <template for:each={fields} for:item="field">
+                <div key={field.name} class="field">
+                    <label class="label" for={field.selectId}>{field.label}</label>
+                    <select id={field.selectId} class="select" data-field={field.name} onchange={handleChange}>
+                        <template for:each={field.options} for:item="opt">
+                            <option key={opt.key} value={opt.value} selected={opt.selected}>{opt.label}</option>
+                        </template>
+                    </select>
+                </div>
+            </template>
+        </div>
+    </section>
+</template>

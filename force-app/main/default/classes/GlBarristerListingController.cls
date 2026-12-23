@@ -3,7 +3,7 @@
  * The Search button itself is intentionally NOT handled here.
  */
 public with sharing class GlBarristerListingController {
-
+    private static final string SITEURL = System.Label.siteUrls;
     private static final Map<String, String> PAGEFILTERS = new Map<String, String>{
         'barristerPage' => '',
         'readerPage'    => ' AND (Reader__c = true OR Readers_Course__c = true) ',
@@ -13,10 +13,11 @@ public with sharing class GlBarristerListingController {
     public class BarristerOption {
         @AuraEnabled public String id;
         @AuraEnabled public String name;
-
+        @AuraEnabled public String profileUrl;
         public BarristerOption(Contact c) {
             this.id = c.Id;
             this.name = c.Name;
+            this.profileUrl = SITEURL + 'barrister/' + c.id;
         }
     }
 

@@ -13,6 +13,7 @@ public without sharing class GlBarristerSearch {
         'Former Judge'        => ' AND Former_Judge__c = true',
         'Reader Page'         => ' AND (Reader__c = true OR Readers_Course__c = true) ',
         'Readers Course'      => ' AND Readers_Course__c = true ',
+        'Senior'              => ' AND Barrister_Duration_2__c >= 10',
         'Mediators Page'      => ' AND (Nationally_Accredited_Mediator__c != null OR Accredited_as_Mediator__c != null OR Advanced_mediator__c != null OR Advanced_mediator__c != null OR Former_Judge__c = true OR Arbitration_Qualifications__c != null ) '
     };
 
@@ -51,7 +52,9 @@ public without sharing class GlBarristerSearch {
     @AuraEnabled
     public static List<Contact> getInitialFilters(String jsonString) {
         try {
-            BarristerObj filter = String.isBlank(jsonString)
+            
+            BarristerObj filter = new BarristerObj();
+            filter = String.isBlank(jsonString)
                 ? new BarristerObj()
                 : (BarristerObj) JSON.deserialize(jsonString, BarristerObj.class);
 
@@ -66,6 +69,7 @@ public without sharing class GlBarristerSearch {
             Integer minimumYearsAtBar = filter.minimumYearsAtBar;
             Integer maximumYearsAtBar = filter.maximumYearsAtBar;   
             Integer exactYearsAtBar = filter.exactYearsAtBar;
+            List<String> barristerTypes = filter.barristerTypes;
 
             String query =
                 'SELECT Id, Name, Barrister_Photo_Small__c, Bar_Role_Date__c, QC_Date__c ' +
@@ -124,11 +128,13 @@ public without sharing class GlBarristerSearch {
                 query += typeClause;
             }
 
-            // For Ask Greens, multiple barrister types can be selected, so add a clause for each one
-            for (String type : filter.barristerTypes) {
-                if (BARRISTER_TYPE_FILTERS.containsKey(type)) {
-                    query += BARRISTER_TYPE_FILTERS.get(type);
-                }
+            // For Ask Greens, multiple barrister types can be selected, so add a clause for each one.
+            if (barristerTypes != null) {
+                for (String type : barristerTypes) {
+                    if (BARRISTER_TYPE_FILTERS.containsKey(type)) {
+                        query += BARRISTER_TYPE_FILTERS.get(type);
+                    }
+                } 
             }
 
             // Profile__c is a rich text area (cannot be filtered in SOQL), so find the Ids with SOSL first
@@ -144,7 +150,7 @@ public without sharing class GlBarristerSearch {
             return Database.query(query);
         } catch (Exception e) {
             System.debug('Error in getInitialFilters: ' + e.getMessage());
-            throw new AuraHandledException(e.getMessage());
+            throw new AuraHandledException(e.getMessage() + ' ' + e.getLineNumber());
         }
     }
 

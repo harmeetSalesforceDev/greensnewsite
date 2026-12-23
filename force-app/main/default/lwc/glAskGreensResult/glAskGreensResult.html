@@ -21,17 +21,23 @@
                 </header>
 
                 <!-- Criteria added -->
-                <!--<div class="criteria">
-                    <p class="criteria-label">Criteria added</p>
-                    <ul class="chips">
-                        <template for:each={criteriaItems} for:item="item">
-                            <li key={item.key} class="chip">{item.text}</li>
-                        </template>
-                    </ul>
-                    <template lwc:if={hasCriteria}>
+                 <div class="criteria">
+                     <p class="criteria-label">Criteria added</p>
+                <template for:each={criteriaItems} for:item="item">
+                    <li key={item.key} class="chip">
+                        <span class="chip-text">{item.label}</span>
+                        <button type="button" class="chip-remove" data-label={item.label} data-type={item.type} data-value={item.value} data-index={item.index}
+                            aria-label={item.removeLabel} onclick={handleRemoveCriterion}>
+                            <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+                                <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+                            </svg>
+                        </button>
+                    </li>
+                </template>
+                <template lwc:if={hasCriteria}>
                         <a class="clear" href="#" onclick={handleClearSearch}>Clear search</a>
                     </template>
-                </div> -->
+                </div>
 
                 <!-- Continue this search -->
                 <section class="continue" aria-labelledby="gl-agr-continue">
@@ -56,6 +62,31 @@
                             </svg>
                         </button>
                     </div>
+                
+
+                <template lwc:if={showChoice}>
+                    <section class="choice" aria-labelledby="gl-agr-choice-label">
+                        <p id="gl-agr-choice-label" class="choice-kicker">You asked</p>
+                        <p class="choice-question">&ldquo;{draftText}&rdquo;</p>
+                        <p class="choice-help">How would you like Ask Greens to use this?</p>
+
+                        <div class="choice-actions">
+                            <button type="button" class="choice-btn" data-id="choice-add" onclick={handleAddToCurrent}>
+                                <span>Add to the current search</span>
+                                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                                    <path d="M4 12h15m-6-6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                            </button>
+                            <button type="button" class="choice-btn choice-btn-new" onclick={handleStartNew}>
+                                <span>Start a new search</span>
+                                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                                    <path d="M4 12h15m-6-6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                            </button>
+                            <button type="button" class="choice-back" onclick={handleGoBack}>Go back</button>
+                        </div>
+                    </section>
+                </template>
                 </section>
             </div>
             <!-- Barrister cards (demo data) -->
