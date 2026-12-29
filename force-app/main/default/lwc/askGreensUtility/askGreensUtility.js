@@ -1832,3 +1832,32 @@ export function findGenderMatches(question) {
 
     return [...matches];
 }
+
+export function isIndividualBarristerQuestion(question) {
+    const normalized = normalise(question);
+
+    const individualReferences =
+        /\b(he|she|him|her|his|hers|they|them|their|this barrister|that barrister|the barrister)\b/i;
+
+    const questionPatterns = [
+        // Practice areas and cases
+        /\b(practice|practise|speciali[sz]e|expertise|speciali[sz]ation)\b/,
+        /\b(areas? of practice|practice areas?|cases?|legal matters?)\b/,
+        /\b(handle|handles|handled|deal|deals|dealing|work|works|working)\b/,
+
+        // Experience
+        /\b(years?|experience|experienced|seniority|bar|admitted)\b/,
+
+        // Qualifications and accreditations
+        /\b(silk|qc|kc|junior|reader|mediator|arbitrator|former judge)\b/,
+        /\b(qualification|accreditation|credential|background)\b/,
+
+        // Personal/professional details
+        /\b(gender|male|female|profile|professional)\b/
+    ];
+
+    return (
+        individualReferences.test(normalized) &&
+        questionPatterns.some(pattern => pattern.test(normalized))
+    );
+}

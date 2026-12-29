@@ -39,7 +39,8 @@ public with sharing class BarristerProfileService {
 
     /** Builds a plain, friendly-labelled profile — no raw API names leak into the AI prompt. */
     public static Map<String, Object> buildProfile(Contact barrister) {
-        Map<String, Object> profile = new Map<String, Object>{
+        Map<String, Object> profile = new Map<String, Object>{  
+            'id' => barrister.Id,
             'name' => barrister.Barrister_Name__c,
             'yearsAtTheBar' => barrister.Barrister_Duration__c,
             'gender' => barrister.Gender__c,

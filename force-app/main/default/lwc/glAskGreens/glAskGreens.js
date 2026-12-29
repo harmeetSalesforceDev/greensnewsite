@@ -8,10 +8,10 @@ import getAreasOfPractice from '@salesforce/apex/GlBarristerListingController.ge
 import searchBarristers from '@salesforce/apex/GlBarristerSearch.getInitialFilters';
 import { GREENS_LIST_HELP_MESSAGE } from 'c/askGreensUtility';
 import { answerBarristerQuestion } from 'c/glSmartSearchUtils';
-import {normalise, identifyBarristerName, identifyPracticeAreaHierarchy, identifyPracticeArea, findMatches, identifyYears, findQualificationMatches , identifyClarification , findGenderMatches} from 'c/askGreensUtility';
+import {normalise, identifyBarristerName, identifyPracticeAreaHierarchy, identifyPracticeArea, findMatches, identifyYears, findQualificationMatches , identifyClarification , findGenderMatches , isIndividualBarristerQuestion} from 'c/askGreensUtility';
 
 const SUGGESTIONS = [
-    'Find Former Judges',
+    'Is Tiphanie Acreman an Accredited Mediator?',
     'Find a junior barrister who handles insurance disputes',                       
     'Show junior criminal law barristers'
 ];
@@ -35,6 +35,8 @@ export default class GlAskGreens extends LightningElement {
     criteria = []
     intentobj = {}
     showFollowUpQuestion = false;
+    questionedBarristerId = null;
+    questionedBarristerObj = {}
     @track chosenSubAreas = []
     @track chosenMainAreas = []
     @track searchFilters = {
@@ -178,6 +180,7 @@ export default class GlAskGreens extends LightningElement {
             this.intentobj = res;
             // If user is intent to search about particular barrister.
             if(res.intent == "BARRISTER_SEARCH"){
+                window.scrollTo({ top: 0, behavior: 'smooth' });
                 this.showFollowUpFilters = false;
                 console.log(JSON.stringify(res))
                 const isBarristerFound = res.requiresClarification ? false : true
@@ -185,9 +188,11 @@ export default class GlAskGreens extends LightningElement {
                     this.addMessage('assistant' , res.clarificationQuestion) 
                     return;
                 }
-                this.handleBarristerQuestions(res.filters.Id , question);
+                if(res.isNameProvided) { this.questionedBarristerId = res.filters.Id }
+                await this.handleBarristerQuestions(res , question);
                 return;
             }
+            this.questionedBarristerId = null // Refresh the barrister Id so that follow up again start with the barrister name.
             let areasWithoutSubAreas = []
             let promptSubAreas = []
             if(res.filters.practiceAreas?.length > 0){
@@ -252,18 +257,38 @@ export default class GlAskGreens extends LightningElement {
         }
     }
 
-    async handleBarristerQuestions(barristerId , question){
+    async handleBarristerQuestions(intentObj , question){
          try{
-            const data = await findBarristers({ recordId: barristerId });
+            let barristerDetail = {}
+            if(!this.questionedBarristerId){
+                this.addMessage('assistant' , 'Please mention the name of the barrister.')
+                return;
+            }
+            // This logic is used so that if user ask follow up questions without the name so need to call apex again call when barrister name is changed by user
+            if(this.questionedBarristerObj){
+                if(this.questionedBarristerObj.id == this.questionedBarristerId){
+                    barristerDetail = this.questionedBarristerObj
+                }else{
+                    barristerDetail = await findBarristers({ recordId: intentObj.filters.Id });
+                }
+
+            }else{
+                barristerDetail = await findBarristers({ recordId: intentObj.filters.Id });
+            }
+
+            this.questionedBarristerObj = barristerDetail
+           
             const result = answerBarristerQuestion(
                 question,
-                data
+                barristerDetail
             );
 
-            console.log('Barristers Related data : ' + JSON.stringify(data))
+            console.log('Barristers Related data : ' + JSON.stringify(barristerDetail))
             this.addMessage('assistant' , result.answer)
+            return;
         }catch(error){
             console.log('Error in getBarristers : ' + JSON.stringify(error))
+            return;
         }
 
     }
@@ -291,6 +316,8 @@ export default class GlAskGreens extends LightningElement {
         this.showFollowUpQuestion = false
         this.intentobj = {}
         this.criteria = []
+        this.questionedBarristerId = null
+        this.questionedBarristerObj = {}
         this.handlePublish();
     }
 
@@ -327,10 +354,32 @@ export default class GlAskGreens extends LightningElement {
         }
     }
 
+    
     identifyIntent(rawQuestion) {
         const question = normalise(rawQuestion);
         const qualificationAnyOf = [];
-        const barristerResult = identifyBarristerName(rawQuestion , this.barristersData);
+
+        const barristerResult = identifyBarristerName(
+            rawQuestion,
+            this.barristersData
+        );
+
+        const isIndividualQuestion =
+                    isIndividualBarristerQuestion(question);
+
+        // Check whether the question contains a pronoun instead of a name.
+        const hasPronounInsteadOfName =
+            /\b(he|she|him|her|they|them|his|hers|their)\b/i.test(question);
+
+        // Determine whether a barrister name was actually provided.
+       const isNameProvided =
+            barristerResult.name !== null ||
+            barristerResult.suggestedName !== null ||
+            (
+                barristerResult.requiresClarification &&
+                !isIndividualQuestion
+            );
+
         // Accept the suggested barrister name when an exact match is unavailable.
         if (!barristerResult.name && barristerResult.suggestedName) {
             barristerResult.name = barristerResult.suggestedName;
@@ -338,8 +387,16 @@ export default class GlAskGreens extends LightningElement {
             barristerResult.requiresClarification = false;
             barristerResult.clarificationQuestion = null;
         }
+
+        // Pronoun-based searches should not require a barrister name.
+        if (hasPronounInsteadOfName && !barristerResult.name) {
+            barristerResult.requiresClarification = false;
+            barristerResult.clarificationQuestion = null;
+        }
+
         const practiceAreas = identifyPracticeAreaHierarchy(question);
         const practiceAreaResult = identifyPracticeArea(question);
+
         practiceAreaResult.practiceAreas.forEach(mainArea => {
             const existingArea = practiceAreas.find(
                 item => item.mainArea === mainArea
@@ -358,12 +415,15 @@ export default class GlAskGreens extends LightningElement {
         const qualifications = findQualificationMatches(question);
         const clarification = identifyClarification(question);
 
+        // Determine search intent.
         const isBarristerSearch =
-                barristerResult.name !== null ||
-                barristerResult.suggestedName !== null ||
-                barristerResult.requiresClarification;
+            isNameProvided ||
+            isIndividualQuestion;
 
-        const hasPracticeArea = practiceAreas.some( area => area.mainArea || (area.subAreas && area.subAreas.length > 0));
+        const hasPracticeArea = practiceAreas.some(
+            area => area.mainArea ||
+                (area.subAreas && area.subAreas.length > 0)
+        );
 
         const hasYearsFilter =
             yearsFilter.minimumYearsAtBar !== null ||
@@ -375,10 +435,9 @@ export default class GlAskGreens extends LightningElement {
             hasPracticeArea ||
             genderMatches.length > 0 ||
             hasYearsFilter ||
-            qualifications.length > 0;
-           
-        // Only ask for practice-area clarification if the hierarchy
-        // did not already identify a valid area or sub-area.
+            qualifications.length > 0 ||
+            isIndividualQuestion;
+
         const needsPracticeAreaClarification =
             practiceAreaResult.requiresClarification &&
             !hasPracticeArea;
@@ -386,7 +445,10 @@ export default class GlAskGreens extends LightningElement {
         let requiresClarification = false;
         let finalClarificationQuestion = null;
 
-        if (barristerResult.requiresClarification) {
+        if (
+        barristerResult.requiresClarification &&
+        isNameProvided
+        ) {
             requiresClarification = true;
             finalClarificationQuestion =
                 barristerResult.clarificationQuestion;
@@ -395,7 +457,10 @@ export default class GlAskGreens extends LightningElement {
             requiresClarification = true;
             finalClarificationQuestion = clarification;
 
-        } else if (needsPracticeAreaClarification && !hasRecognizedAttribute) {
+        } else if (
+            needsPracticeAreaClarification &&
+            !hasRecognizedAttribute
+        ) {
             requiresClarification = true;
             finalClarificationQuestion =
                 practiceAreaResult.clarificationQuestion;
@@ -409,21 +474,28 @@ export default class GlAskGreens extends LightningElement {
             intent: isBarristerSearch
                 ? 'BARRISTER_SEARCH'
                 : 'LIST_SEARCH',
+
+            isNameProvided,
+
             operator: 'AND',
+
             filters: {
                 barristerName: barristerResult.name,
                 suggestedBarristerName: null,
                 profileUrl: barristerResult.profileUrl,
-                Id : barristerResult.Id,
+                Id: barristerResult.Id,
                 practiceAreas: practiceAreas,
+
                 gender: genderMatches.length === 1
                     ? genderMatches[0]
                     : null,
+
                 minimumYearsAtBar: yearsFilter.minimumYearsAtBar,
                 minimumYearsExclusive: yearsFilter.minimumYearsExclusive,
                 maximumYearsAtBar: yearsFilter.maximumYearsAtBar,
                 maximumYearsExclusive: yearsFilter.maximumYearsExclusive,
                 exactYearsAtBar: yearsFilter.exactYearsAtBar,
+
                 qualifications,
                 qualificationAnyOf
             },
@@ -432,6 +504,7 @@ export default class GlAskGreens extends LightningElement {
             clarificationQuestion: finalClarificationQuestion
         };
     }
+
 
     async handleSubAreasSelected(event) {
         const { mainArea, subAreas, mode } = event.detail;
