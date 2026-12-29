@@ -1,5 +1,5 @@
 import { LightningElement, track , wire} from 'lwc';
-import search from '@salesforce/apex/BarristerSmartSearchController.search';
+import findBarristers from '@salesforce/apex/BarristerProfileService.findBarristers';
 import{ publish , subscribe, unsubscribe, APPLICATION_SCOPE, MessageContext } from 'lightning/messageService';
 import ASK_GREEN_RES from '@salesforce/messageChannel/askGreensRes__c' // Used to send the search results from glAskGreens to glAskGreensResult
 import ASK_GREENS from '@salesforce/messageChannel/askGreens__c' // Used to send the search results from glAskGreensResult to glAskGreens
@@ -7,11 +7,12 @@ import getBarristers from '@salesforce/apex/GlBarristerListingController.getBarr
 import getAreasOfPractice from '@salesforce/apex/GlBarristerListingController.getAreasOfPractice';
 import searchBarristers from '@salesforce/apex/GlBarristerSearch.getInitialFilters';
 import { GREENS_LIST_HELP_MESSAGE } from 'c/askGreensUtility';
+import { answerBarristerQuestion } from 'c/glSmartSearchUtils';
 import {normalise, identifyBarristerName, identifyPracticeAreaHierarchy, identifyPracticeArea, findMatches, identifyYears, findQualificationMatches , identifyClarification , findGenderMatches} from 'c/askGreensUtility';
 
 const SUGGESTIONS = [
     'Find Former Judges',
-    'Find a junior barrister who handles insurance disputes',
+    'Find a junior barrister who handles insurance disputes',                       
     'Show junior criminal law barristers'
 ];
 
@@ -178,6 +179,13 @@ export default class GlAskGreens extends LightningElement {
             // If user is intent to search about particular barrister.
             if(res.intent == "BARRISTER_SEARCH"){
                 this.showFollowUpFilters = false;
+                console.log(JSON.stringify(res))
+                const isBarristerFound = res.requiresClarification ? false : true
+                if(!isBarristerFound){
+                    this.addMessage('assistant' , res.clarificationQuestion) 
+                    return;
+                }
+                this.handleBarristerQuestions(res.filters.Id , question);
                 return;
             }
             let areasWithoutSubAreas = []
@@ -244,6 +252,22 @@ export default class GlAskGreens extends LightningElement {
         }
     }
 
+    async handleBarristerQuestions(barristerId , question){
+         try{
+            const data = await findBarristers({ recordId: barristerId });
+            const result = answerBarristerQuestion(
+                question,
+                data
+            );
+
+            console.log('Barristers Related data : ' + JSON.stringify(data))
+            this.addMessage('assistant' , result.answer)
+        }catch(error){
+            console.log('Error in getBarristers : ' + JSON.stringify(error))
+        }
+
+    }
+
     handleReset() {
         this.sessionId++;
         this.messages = [];
@@ -307,6 +331,13 @@ export default class GlAskGreens extends LightningElement {
         const question = normalise(rawQuestion);
         const qualificationAnyOf = [];
         const barristerResult = identifyBarristerName(rawQuestion , this.barristersData);
+        // Accept the suggested barrister name when an exact match is unavailable.
+        if (!barristerResult.name && barristerResult.suggestedName) {
+            barristerResult.name = barristerResult.suggestedName;
+            barristerResult.suggestedName = null;
+            barristerResult.requiresClarification = false;
+            barristerResult.clarificationQuestion = null;
+        }
         const practiceAreas = identifyPracticeAreaHierarchy(question);
         const practiceAreaResult = identifyPracticeArea(question);
         practiceAreaResult.practiceAreas.forEach(mainArea => {
@@ -360,17 +391,16 @@ export default class GlAskGreens extends LightningElement {
             finalClarificationQuestion =
                 barristerResult.clarificationQuestion;
 
-        } else if (needsPracticeAreaClarification) {
-            requiresClarification = true;
-            finalClarificationQuestion =
-                practiceAreaResult.clarificationQuestion;
-
         } else if (clarification !== null) {
             requiresClarification = true;
             finalClarificationQuestion = clarification;
 
+        } else if (needsPracticeAreaClarification && !hasRecognizedAttribute) {
+            requiresClarification = true;
+            finalClarificationQuestion =
+                practiceAreaResult.clarificationQuestion;
+
         } else if (!hasRecognizedAttribute) {
-            // No supported search attribute was identified.
             requiresClarification = true;
             finalClarificationQuestion = GREENS_LIST_HELP_MESSAGE;
         }
@@ -384,6 +414,7 @@ export default class GlAskGreens extends LightningElement {
                 barristerName: barristerResult.name,
                 suggestedBarristerName: null,
                 profileUrl: barristerResult.profileUrl,
+                Id : barristerResult.Id,
                 practiceAreas: practiceAreas,
                 gender: genderMatches.length === 1
                     ? genderMatches[0]
@@ -442,7 +473,7 @@ export default class GlAskGreens extends LightningElement {
             if(this.intentobj.requiresClarification && this.intentobj.intent == "LIST_SEARCH"){
                 this.addMessage('assistant', 'I\'m the Greens List barrister search — I can help you find barristers by name, seniority, years at the bar, gender, accreditations (like Silk, Reader, Mediator, Arbitrator), or area of practice.');
                 this.showFollowUpFilters = false;
-                this.showFollowUpQuestion = true;
+                this.showFollowUpQuestion  = true;
                 window.scrollTo({ top: 0, behavior: 'smooth' });
                 return;
             }
@@ -524,9 +555,15 @@ export default class GlAskGreens extends LightningElement {
         }
 
         // Accredition
-        this.searchFilters.barristerTypes.forEach((item) => {
-            criteria.push({label : item , value : item , type : "accredition"})
+            this.searchFilters.barristerTypes.forEach((item) => {
+                criteria.push({label : item , value : item , type : "accredition"})
         })
+        
+        // User defined years filter criteria
+        if(this.searchFilters.minimumYearsAtBar || this.searchFilters.maximumYearsAtBar || this.searchFilters.exactYearsAtBar){
+            const yearsCriteria = this.handleUserDefinedYears()
+            criteria.push(yearsCriteria)
+        }
 
         // Remove duplicate areas and subareas when user write in the prompt
         criteria = [
@@ -573,10 +610,32 @@ export default class GlAskGreens extends LightningElement {
             case "accredition":
                 this.searchFilters.barristerTypes = this.searchFilters.barristerTypes.filter(item => item != removeObj.value)
                 break;
+            case "yearsUserDefined":
+                this.searchFilters.maximumYearsAtBar = null
+                this.searchFilters.minimumYearsAtBar = null
+                this.searchFilters.exactYearsAtBar = null
+                break;
         }
 
         this.addMessage('assistant' , 'I\u2019ve removed the filter \u201C' + removedFilter + '\u201D and refreshed the profiles automatically.')
         this.runSearch()
+    }
+
+    handleUserDefinedYears(){
+        if(this.searchFilters.minimumYearsAtBar && this.searchFilters.maximumYearsAtBar){
+            return {label : `Between ${this.searchFilters.minimumYearsAtBar} - ${this.searchFilters.maximumYearsAtBar}` , value :  `${this.searchFilters.maximumYearsAtBar} - ${this.searchFilters.minimumYearsAtBar}` , type : "yearsUserDefined"}
+        }
+        if(this.searchFilters.minimumYearsAtBar){
+            return {label :  `More than ${this.searchFilters.minimumYearsAtBar}` , value :  this.searchFilters.minimumYearsAtBar , type : "yearsUserDefined"}
+        }
+
+        if(this.searchFilters.maximumYearsAtBar){
+            return {label :  `Less than ${this.searchFilters.maximumYearsAtBar}` , value :  this.searchFilters.maximumYearsAtBar , type : "yearsUserDefined"}
+        }
+
+        if(this.searchFilters.exactYearsAtBar){
+            return {label :  `Having ${this.searchFilters.exactYearsAtBar}` , value : this.searchFilters.exactYearsAtBar , type : "yearsUserDefined"}
+        }
     }
 
     handleFilters(event) {
@@ -642,6 +701,16 @@ export default class GlAskGreens extends LightningElement {
             console.log('Areas of Practice : ' + JSON.stringify(data))
         }catch(error){
             console.log('Error in getAreasOfPractice : ' + JSON.stringify(error))
+        }
+    }
+
+    async getRelatedPractices() {
+        try{
+            const data = await findBarristers({ recordId: '00396000001k7XMAAY' });
+            this.barrister = data;
+            console.log('Barristers : ' + JSON.stringify(data))
+        }catch(error){
+            console.log('Error in getBarristers : ' + JSON.stringify(error))
         }
     }
 }

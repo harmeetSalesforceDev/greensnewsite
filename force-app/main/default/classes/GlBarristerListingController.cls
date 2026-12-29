@@ -11,11 +11,11 @@ public with sharing class GlBarristerListingController {
     };
 
     public class BarristerOption {
-        @AuraEnabled public String id;
+        @AuraEnabled public String Id;
         @AuraEnabled public String name;
         @AuraEnabled public String profileUrl;
         public BarristerOption(Contact c) {
-            this.id = c.Id;
+            this.Id = c.Id;
             this.name = c.Name;
             this.profileUrl = SITEURL + 'barrister/' + c.id;
         }

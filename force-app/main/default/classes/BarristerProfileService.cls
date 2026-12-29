@@ -6,21 +6,35 @@
  */
 public with sharing class BarristerProfileService {
 
-    public static List<Contact> findBarristers(String name) {
-        if (String.isBlank(name)) return new List<Contact>();
-
-        return [
-            SELECT Id, Barrister_Name__c, Barrister_Duration__c, Barrister_Duration_2__c, Gender__c,
+    public class Areas{
+        @AuraEnabled public String mainArea;
+        @AuraEnabled public List<String> subArea;
+    }
+    
+    @AuraEnabled(cacheable=true)
+    public static Map<String, Object> findBarristers(String recordId) {
+        try{
+            if (String.isBlank(recordId)) {
+                throw new AuraHandledException('RecordId not found');
+            }   
+            List<Contact> conList = [SELECT Id, Barrister_Name__c, Barrister_Duration__c, Barrister_Duration_2__c, Gender__c,
                    QC_Date__c, Reader__c, List_Committee__c,
                    Nationally_Accredited_Mediator__c, Accredited_as_Mediator__c,
                    Advanced_mediator__c, Arbitration_Qualifications__c, Former_Judge__c,
                    Short_BIO__c
             FROM Contact
             WHERE RecordType.DeveloperName = 'Barrister'
-              AND Barrister_Name__c LIKE :('%' + String.escapeSingleQuotes(name) + '%')
+              AND Id =:recordId
             WITH SECURITY_ENFORCED
-            LIMIT 5
-        ];
+            LIMIT 1];
+
+            if(conList.size() == 0){ throw new AuraHandledException('Record not found'); }
+            Map<String, Object> response = buildProfile(conList[0]);
+            return response;
+
+        } catch (Exception e) {
+            throw new AuraHandledException(e.getMessage() + ' ' + e.getLineNumber());
+        }
     }
 
     /** Builds a plain, friendly-labelled profile — no raw API names leak into the AI prompt. */
@@ -62,19 +76,35 @@ public with sharing class BarristerProfileService {
         return String.isBlank(cleaned) ? null : cleaned;
     }
 
-    private static List<Map<String, String>> areasOfPractice(Id contactId) {
-        List<Map<String, String>> areas = new List<Map<String, String>>();
+    private static List<Areas> areasOfPractice(Id contactId) {
+        List<Areas> relatedAreas = new List<Areas>();
+        Map<String, List<String>> areas = new Map<String, List<String>>();
         for (Barrister_Practice__c bp : [
             SELECT Area_of_Practice__c, Sub_Area_of_Practice__c
             FROM Barrister_Practice__c
-            WHERE ContactId__c = :contactId
-            WITH SECURITY_ENFORCED
+            WHERE ContactId__c =:contactId
+            WITH USER_MODE
         ]) {
-            areas.add(new Map<String, String>{
-                'area' => bp.Area_of_Practice__c,
-                'subArea' => bp.Sub_Area_of_Practice__c
-            });
+
+            if (areas.containsKey(bp.Area_of_Practice__c)) {
+                List<String> subAreas = areas.get(bp.Area_of_Practice__c);
+                subAreas.add(bp.Sub_Area_of_Practice__c);
+            } else {
+
+                List<String> subAreas = new List<String>();
+                if(bp.Area_of_Practice__c != bp.Sub_Area_of_Practice__c){ subAreas.add(bp.Sub_Area_of_Practice__c); }
+                areas.put(bp.Area_of_Practice__c, subAreas);
+            }
         }
-        return areas;
+
+        For(String key : areas.keySet()){
+            Areas ar = new Areas();
+            ar.mainArea = key;
+            ar.subArea = areas.get(key);
+            relatedAreas.add(ar);
+        }
+
+        return relatedAreas;
+        
     }
 }

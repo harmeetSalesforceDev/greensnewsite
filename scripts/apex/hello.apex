@@ -37,3 +37,27 @@ For(Contact con : conList){
 Integer i = 23;
 i = null;
 System.debug('The value of i is: ' + i);
+
+Map<String, List<String>> areas = new Map<String, List<String>>();
+
+for (Barrister_Practice__c bp : [
+    SELECT Area_of_Practice__c, Sub_Area_of_Practice__c
+    FROM Barrister_Practice__c
+    WHERE ContactId__c = '00396000001k7XMAAY'
+    WITH USER_MODE
+]) {
+
+    if (areas.containsKey(bp.Area_of_Practice__c)) {
+        List<String> subAreas = areas.get(bp.Area_of_Practice__c);
+         subAreas.add(bp.Sub_Area_of_Practice__c);
+    } else {
+
+        List<String> subAreas = new List<String>();
+        if(bp.Area_of_Practice__c != bp.Sub_Area_of_Practice__c){ subAreas.add(bp.Sub_Area_of_Practice__c); }
+        areas.put(bp.Area_of_Practice__c, subAreas);
+    }
+}
+
+for()
+
+System.debug('Areas: ' + areas);

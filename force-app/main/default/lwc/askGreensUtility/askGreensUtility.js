@@ -1279,6 +1279,7 @@ export function identifyBarristerName(rawQuestion , barristerData) {
                 name: exactMatch.name,
                 suggestedName: null,
                 profileUrl: exactMatch.profileUrl,
+                Id : exactMatch.Id,
                 requiresClarification: false,
                 clarificationQuestion: null,
                 matchType: 'EXACT'
@@ -1305,7 +1306,8 @@ export function identifyBarristerName(rawQuestion , barristerData) {
                 return {
                     name: null,
                     suggestedName: bestMatches[0].name,
-                    profileUrl: null,
+                    profileUrl: bestMatches[0].profileUrl,
+                    Id : bestMatches[0].Id,
                     requiresClarification: true,
                     clarificationQuestion:
                         `Did you mean ${bestMatches[0].name}? Please confirm.`,
@@ -1317,6 +1319,7 @@ export function identifyBarristerName(rawQuestion , barristerData) {
                 name: null,
                 suggestedName: null,
                 profileUrl: null,
+                Id : null,
                 requiresClarification: true,
                 clarificationQuestion:
                     'Which barrister did you mean: ' +
@@ -1329,6 +1332,7 @@ export function identifyBarristerName(rawQuestion , barristerData) {
             name: null,
             suggestedName: null,
             profileUrl: null,
+            Id : null,
             requiresClarification: true,
             clarificationQuestion:
                 `I couldn't find a barrister matching "${candidate}". ` +
@@ -1438,80 +1442,91 @@ export function getSubAreaMatchScore(question, subArea) {
 
 export function identifyPracticeAreaHierarchy(question) {
     const normalizedQuestion = normalise(question);
-    const questionWords = normalizedQuestion.split(/\s+/);
-
     const matchedAreas = new Map();
-    
-   // Step 1: Match sub-areas using partial words and spelling tolerance.
-    const subAreaMatches = [];
 
-    PRACTICE_AREA_HIERARCHY.forEach(area => {
-        area.subAreas.forEach(subArea => {
-            const score = getSubAreaMatchScore(
-                normalizedQuestion,
-                subArea
-            );
-
-            if (score > 0) {
-                const normalizedSubArea = normalise(subArea);
-                const normalizedInput = normalise(normalizedQuestion);
-
-                subAreaMatches.push({
-                    mainArea: area.mainArea,
-                    subArea,
-                    score,
-                    exactMatch: normalizedInput.includes(normalizedSubArea)
-                });
-            }
-        });
-    });
-
-    // Keep only the single best match.
-    if (subAreaMatches.length) {
-        subAreaMatches.sort((a, b) => {
-            // Prefer an exact sub-area match.
-            if (a.exactMatch !== b.exactMatch) {
-                return Number(b.exactMatch) - Number(a.exactMatch);
-            }
-
-            // Then prefer the highest score.
-            if (a.score !== b.score) {
-                return b.score - a.score;
-            }
-
-            // If scores are equal, prefer the shorter sub-area name.
-            return a.subArea.length - b.subArea.length;
-        });
-
-        const bestMatch = subAreaMatches[0];
-
-        matchedAreas.set(
-            bestMatch.mainArea,
-            new Set([bestMatch.subArea])
-        );
-    }
-
-    // Step 2: Match main practice areas (existing behaviour).
+    // Step 1: Find all main practice areas.
     const mainAreaMatches = findMatches(
         normalizedQuestion,
         PRACTICE_AREAS
     );
 
     mainAreaMatches.forEach(mainArea => {
-        if (!matchedAreas.has(mainArea)) {
-            matchedAreas.set(mainArea, new Set());
-        }
+        matchedAreas.set(mainArea, new Set());
     });
 
-    // Step 3: Return the hierarchy.
+    // Step 2: Remove matched main areas from the question.
+    let remainingQuestion = normalizedQuestion;
+
+    mainAreaMatches.forEach(mainArea => {
+        const normalizedMainArea = normalise(mainArea);
+
+        remainingQuestion = remainingQuestion.replace(
+            new RegExp(
+                `\\b${normalizedMainArea.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`,
+                'gi'
+            ),
+            ' '
+        );
+    });
+
+    // Step 3: Search remaining words for sub-areas.
+    const subAreaMatches = [];
+
+    if (remainingQuestion.trim()) {
+        PRACTICE_AREA_HIERARCHY.forEach(area => {
+            area.subAreas.forEach(subArea => {
+                const score = getSubAreaMatchScore(
+                    remainingQuestion,
+                    subArea
+                );
+
+                if (score > 0) {
+                    const normalizedSubArea = normalise(subArea);
+
+                    subAreaMatches.push({
+                        mainArea: area.mainArea,
+                        subArea,
+                        score,
+                        exactMatch: remainingQuestion.includes(
+                            normalizedSubArea
+                        )
+                    });
+                }
+            });
+        });
+    }
+
+    // Step 4: Keep only the best sub-area match.
+    if (subAreaMatches.length) {
+        subAreaMatches.sort((a, b) => {
+            if (a.exactMatch !== b.exactMatch) {
+                return Number(b.exactMatch) - Number(a.exactMatch);
+            }
+
+            if (a.score !== b.score) {
+                return b.score - a.score;
+            }
+
+            return a.subArea.length - b.subArea.length;
+        });
+
+        const bestMatch = subAreaMatches[0];
+
+        if (!matchedAreas.has(bestMatch.mainArea)) {
+            matchedAreas.set(bestMatch.mainArea, new Set());
+        }
+
+        matchedAreas.get(bestMatch.mainArea).add(bestMatch.subArea);
+    }
+
+    // Step 5: Return the hierarchy.
     return Array.from(matchedAreas.entries()).map(
         ([mainArea, subAreas]) => ({
             mainArea,
-            subAreas: [...subAreas]
+            subAreas: Array.from(subAreas)
         })
     );
 }
-
 export function getPracticeAreaScore(candidate, practiceArea) {
         const candidateWords = normalise(candidate)
             .split(/\s+/);
