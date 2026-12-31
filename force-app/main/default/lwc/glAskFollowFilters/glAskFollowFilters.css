@@ -25,9 +25,9 @@ p {
 
 /* ---- Result line ---- */
 .count {
-    margin-top: 1.1rem;
+    margin-top: 0.9rem;
     color: var(--gl-navy);
-    font-size: 0.9375rem;
+    font-size: 0.75rem;
 }
 .count strong {
     font-weight: 700;
@@ -47,7 +47,9 @@ p {
     border: 1px solid var(--gl-green);
     color: var(--gl-navy);
     font: inherit;
-    font-size: 0.875rem;
+    font-family: 'Salesforce Sans', Arial, sans-serif;
+    padding: 0.75rem 1rem;
+    font-size: 0.75rem;
     font-weight: 700;
     text-align: left;
     cursor: pointer;
@@ -79,7 +81,7 @@ p {
 .grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem 1.5rem;
+    gap: 1rem 1rem;
     margin-top: 0.9rem;
 }
 .field {
@@ -87,15 +89,15 @@ p {
 }
 .label {
     display: block;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.2rem;
     color: var(--gl-navy);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 700;
 }
 .select {
     box-sizing: border-box;
     width: 100%;
-    height: 3.4rem;
+    height: 3rem;
     padding: 0 0.9rem;
     background: #fff;
     border: 1px solid #b9c2cc;
@@ -104,6 +106,7 @@ p {
     font: inherit;
     font-size: 0.75rem;
     cursor: pointer;
+    font-family: 'Salesforce Sans', Arial, sans-serif;
 }
 .select:focus {
     border-color: var(--gl-green);

@@ -95,7 +95,7 @@ ul {
     flex-direction: column;
     gap: 0.9rem;
     max-height: 24rem;
-    padding: 1.25rem 0.25rem 0.5rem 0;
+    padding: 1.25rem 0rem 0.55rem 0;
     overflow-y: auto;
     scroll-behavior: smooth;
 }
@@ -104,15 +104,15 @@ ul {
 .heading {
     color: var(--gl-navy);
     font-family: Georgia, 'Times New Roman', serif;
-    font-size: 1.65rem;
+    font-size: 1.25rem;
     font-weight: 400;
     line-height: 1.3;
 }
 .intro {
     margin-top: 0.6rem;
     color: var(--gl-text);
-    font-size: 0.875rem;
-    line-height: 1.9;
+    font-size: 0.75rem;
+    line-height: 1.6;
 }
 .suggestions {
     display: grid;
@@ -132,7 +132,7 @@ ul {
     border: 1px solid var(--gl-line);
     color: var(--gl-navy);
     font: inherit;
-    font-size: 0.8125rem;
+    font-size: 0.75rem;
     text-align: left;
     cursor: pointer;
     transition: background 0.15s, border-color 0.15s;
@@ -162,10 +162,11 @@ ul {
 }
 .bubble {
     padding: 0.75rem 1rem;
-    font-size: 0.875rem;
+    font-size: 0.75rem;
     line-height: 1.6;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+    font-family: 'Salesforce Sans', Arial, sans-serif;
 }
 .user-message .bubble {
     background: var(--gl-navy);
@@ -208,8 +209,7 @@ ul {
     display: flex;
     align-items: center;
     gap: 0.6rem;
-    margin-top: 1.25rem;
-    padding: 0.7rem;
+    padding: 0.6rem 0.7rem;
     background: #fff;
     border: 1px solid #c9cfd8;
 }
@@ -224,13 +224,12 @@ ul {
 .input {
     flex: 1 1 auto;
     min-width: 0;
-    padding: 0.5rem 0;
     border: 0;
     outline: 0;
     background: transparent;
     color: var(--gl-navy);
     font: inherit;
-    font-size: 0.875rem;
+    font-size: 0.75rem;
 }
 .input::placeholder {
     color: #8a93a0;
@@ -240,8 +239,8 @@ ul {
     align-items: center;
     justify-content: center;
     flex: 0 0 auto;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 2rem;
+    height: 2rem;
     background: var(--gl-navy);
     border: 0;
     color: #fff;
@@ -290,16 +289,16 @@ ul {
     box-sizing: border-box;
     width: 100%;
     margin-top: 1.1rem;
-    padding: 1.3rem 1.25rem;
+    padding: 0.75rem 1rem;
     background: #f2f8e8;
     border: 1px solid var(--gl-green);
     color: var(--gl-navy);
     font: inherit;
-    font-size: 0.875rem;
     font-weight: 700;
     text-align: left;
     cursor: pointer;
     transition: background 0.15s ease;
+    font-size: 0.75rem;
 }
 .view:hover {
     background: #e8f3d6;
@@ -316,11 +315,17 @@ ul {
 }
 
 .banner {
-    padding: 8px 9px;
+    /*padding: 8px 9px;*/
     background: #eef3e8;
     border-left: 4px solid var(--gl-green);
     color: var(--gl-navy);
     font-family: Georgia, 'Times New Roman', serif;
     font-size: 1rem;
     line-height: 1.5;
+}
+
+.chat-container {
+    max-height: 500px;
+    overflow-y: auto;
+    scroll-behavior: smooth;
 }

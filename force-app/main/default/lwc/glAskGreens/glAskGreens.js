@@ -1,4 +1,5 @@
 import { LightningElement, track , wire} from 'lwc';
+import { NavigationMixin } from 'lightning/navigation';
 import findBarristers from '@salesforce/apex/BarristerProfileService.findBarristers';
 import{ publish , subscribe, unsubscribe, APPLICATION_SCOPE, MessageContext } from 'lightning/messageService';
 import ASK_GREEN_RES from '@salesforce/messageChannel/askGreensRes__c' // Used to send the search results from glAskGreens to glAskGreensResult
@@ -8,6 +9,7 @@ import getAreasOfPractice from '@salesforce/apex/GlBarristerListingController.ge
 import searchBarristers from '@salesforce/apex/GlBarristerSearch.getInitialFilters';
 import { GREENS_LIST_HELP_MESSAGE } from 'c/askGreensUtility';
 import { answerBarristerQuestion } from 'c/glSmartSearchUtils';
+import { getRecordPage } from 'c/siteUtility';
 import {normalise, identifyBarristerName, identifyPracticeAreaHierarchy, identifyPracticeArea, findMatches, identifyYears, findQualificationMatches , identifyClarification , findGenderMatches , isIndividualBarristerQuestion} from 'c/askGreensUtility';
 
 const SUGGESTIONS = [
@@ -22,7 +24,12 @@ const FOLLOWUP_SUGGESTIONS = [
     "Find a readers"
 ]
 
-export default class GlAskGreens extends LightningElement {
+const FOLLOWUP_BARRISTER_QUESTIONS = [
+    "What areas does BARRISTERNAME practise in?",
+    "How many years at the Bar is BARRISTERNAME?",
+    "Is BARRISTERNAME an Accredited Mediator?"
+]
+export default class GlAskGreens extends NavigationMixin(LightningElement){
     @track messages = []; // {id, role, content, cssClass, skipContext}
     draftText = '';
     isLoading = false;
@@ -39,6 +46,7 @@ export default class GlAskGreens extends LightningElement {
     questionedBarristerObj = {}
     @track chosenSubAreas = []
     @track chosenMainAreas = []
+
     @track searchFilters = {
         areaOfPracticeAsk : [],
         gender            : this.none,
@@ -56,13 +64,15 @@ export default class GlAskGreens extends LightningElement {
         criteria : []
     };
 
+    @track followUpQuestions = []
+
     // ---------- Default suggestions (first item in the chat) ----------
     get suggestions() {
         return SUGGESTIONS.map((text, index) => ({ id: 'sg' + index, text }));
     }
 
     get suggestionsfollowup() {
-        return FOLLOWUP_SUGGESTIONS.map((text, index) => ({ id: 'sg' + index, text }));
+        return this.followUpQuestions.map((text, index) => ({ id: 'sg' + index, text }));
     }
 
     get showSuggestion(){
@@ -76,6 +86,19 @@ export default class GlAskGreens extends LightningElement {
             }
         }
         return false;
+    }
+
+    get showBarristersFollowup(){
+        const keys = Object.keys(this.questionedBarristerObj)
+        return keys.length > 0 ? true : false
+    }
+
+    handleViewProfiles(event){
+        event.preventDefault();
+        const id = event.currentTarget.dataset.id;
+        if (id) {
+            this[NavigationMixin.Navigate](getRecordPage(id));
+        }
     }
 
     @wire(MessageContext)
@@ -163,6 +186,25 @@ export default class GlAskGreens extends LightningElement {
         this.sendQuestion(event.currentTarget.dataset.text);
     }
 
+    scrollToMessage(index) {
+        const messageId = this.messages[this.messages.length - index].id;
+
+        window.setTimeout(() => {
+            const element = this.template.querySelector(
+                `[data-id="${messageId}"]`
+            );
+
+            if (element) {
+                const parent = element.parentElement;
+
+                const elementPosition = element.getBoundingClientRect();
+                const parentPosition = parent.getBoundingClientRect();
+
+                parent.scrollTop += elementPosition.top - parentPosition.top;
+            }
+        }, 100);
+    }
+
     // ---------- Chat ----------
     async sendQuestion(text) {
         const question = (text || '').trim();
@@ -180,12 +222,14 @@ export default class GlAskGreens extends LightningElement {
             this.intentobj = res;
             // If user is intent to search about particular barrister.
             if(res.intent == "BARRISTER_SEARCH"){
-                window.scrollTo({ top: 0, behavior: 'smooth' });
                 this.showFollowUpFilters = false;
                 console.log(JSON.stringify(res))
+                console.log('Message' , JSON.stringify(this.messages))
                 const isBarristerFound = res.requiresClarification ? false : true
                 if(!isBarristerFound){
                     this.addMessage('assistant' , res.clarificationQuestion) 
+                    this.questionedBarristerObj = {}
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
                     return;
                 }
                 if(res.isNameProvided) { this.questionedBarristerId = res.filters.Id }
@@ -193,6 +237,7 @@ export default class GlAskGreens extends LightningElement {
                 return;
             }
             this.questionedBarristerId = null // Refresh the barrister Id so that follow up again start with the barrister name.
+            this.questionedBarristerObj = {}
             let areasWithoutSubAreas = []
             let promptSubAreas = []
             if(res.filters.practiceAreas?.length > 0){
@@ -229,8 +274,10 @@ export default class GlAskGreens extends LightningElement {
             this.searchFilters.exactYearsAtBar   = this.intent.filters.exactYearsAtBar
             console.log('Response ' + JSON.stringify(res))
             if(areasWithoutSubAreas.length > 0){ 
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                //window.scrollTo({ top: 0, behavior: 'smooth' });
                 areasWithoutSubAreas[0].isDisplayed = true 
+                this.scrollToMessage(1)
+                window.scrollTo({ top: 0, behavior: 'smooth' });
                 return;
             }
             // Chat only adds when area or subarea choosed
@@ -262,6 +309,8 @@ export default class GlAskGreens extends LightningElement {
             let barristerDetail = {}
             if(!this.questionedBarristerId){
                 this.addMessage('assistant' , 'Please mention the name of the barrister.')
+                this.questionedBarristerObj = {}
+                window.scrollTo({ top: 0, behavior: 'smooth' });
                 return;
             }
             // This logic is used so that if user ask follow up questions without the name so need to call apex again call when barrister name is changed by user
@@ -285,6 +334,14 @@ export default class GlAskGreens extends LightningElement {
 
             console.log('Barristers Related data : ' + JSON.stringify(barristerDetail))
             this.addMessage('assistant' , result.answer)
+            let followUpQuestions = FOLLOWUP_BARRISTER_QUESTIONS.map(item =>
+                item.replace('BARRISTERNAME', barristerDetail.name)
+            );
+            this.followUpQuestions = followUpQuestions
+            this.showFollowUpQuestion = true;
+            this.scrollToMessage(2)
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            
             return;
         }catch(error){
             console.log('Error in getBarristers : ' + JSON.stringify(error))
@@ -546,6 +603,7 @@ export default class GlAskGreens extends LightningElement {
             if(this.intentobj.requiresClarification && this.intentobj.intent == "LIST_SEARCH"){
                 this.addMessage('assistant', 'I\'m the Greens List barrister search — I can help you find barristers by name, seniority, years at the bar, gender, accreditations (like Silk, Reader, Mediator, Arbitrator), or area of practice.');
                 this.showFollowUpFilters = false;
+                this.followUpQuestions = FOLLOWUP_SUGGESTIONS
                 this.showFollowUpQuestion  = true;
                 window.scrollTo({ top: 0, behavior: 'smooth' });
                 return;

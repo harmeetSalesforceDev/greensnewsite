@@ -14,7 +14,7 @@
                     <h2 id="gl-bc-silks" class="section-title">{silksTitle}</h2>
                     <ul class="grid">
                         <template for:each={silks} for:item="card">
-                            <li key={card.id} class="card">
+                            <li key={card.id} class="card" data-id={card.id} onclick={handleViewProfile}>
                                 <div class="photo">
                                     <template lwc:if={card.photoUrl}>
                                         <img src={card.photoUrl} alt={card.name} loading="lazy" />
@@ -27,7 +27,7 @@
                                     <p class="eyebrow">{card.eyebrow}</p>
                                     <h3 class="name">{card.name}</h3>
                                     <button type="button" class="view" data-id={card.id} data-name={card.name}
-                                        aria-label={card.profileLabel} onclick={handleViewProfile}>
+                                        aria-label={card.profileLabel}>
                                         <span>View profile</span>
                                         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
                                             <path d="M4 12h15m-6-6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
@@ -46,7 +46,7 @@
                     <h2 id="gl-bc-senior" class="section-title">{seniorJuniorTitle}</h2>
                     <ul class="grid">
                         <template for:each={seniorJunior} for:item="card">
-                            <li key={card.id} class="card">
+                            <li key={card.id} class="card" data-id={card.id} onclick={handleViewProfile} >
                                 <div class="photo">
                                     <template lwc:if={card.photoUrl}>
                                         <img src={card.photoUrl} alt={card.name} loading="lazy" />
@@ -59,7 +59,7 @@
                                     <p class="eyebrow">{card.eyebrow}</p>
                                     <h3 class="name">{card.name}</h3>
                                     <button type="button" class="view" data-id={card.id} data-name={card.name}
-                                        aria-label={card.profileLabel} onclick={handleViewProfile}>
+                                        aria-label={card.profileLabel}>
                                         <span>View profile</span>
                                         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
                                             <path d="M4 12h15m-6-6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />

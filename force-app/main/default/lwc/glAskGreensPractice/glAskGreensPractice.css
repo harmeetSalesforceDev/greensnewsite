@@ -19,14 +19,14 @@ ul {
 .title {
     color: var(--gl-navy);
     font-family: Georgia, 'Times New Roman', serif;
-    font-size: 1.4rem;
+    font-size: 1rem;
     font-weight: 400;
     line-height: 1.4;
 }
 .help {
     margin-top: 0.9rem;
     color: var(--gl-text);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
 }
 .empty {
     margin-top: 1rem;
@@ -108,7 +108,9 @@ ul {
 
 /* ---- Buttons ---- */
 .actions {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;

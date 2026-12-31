@@ -1,17 +1,17 @@
 import { LightningElement, api } from 'lwc';
-
+import { NavigationMixin } from 'lightning/navigation';
 const SECTION_SILKS = 'SILKS / QC & SC';
 const SECTION_SENIOR_JUNIOR = 'SENIOR / JUNIOR';
 const STATIC_TITLE = 'Senior Counsel';
+import { getRecordPage } from 'c/siteUtility';
 
 /**
  * Child of glBarristerListing. Receives Contact records from the parent:
  *   Id, Name, Barrister_Photo_Small__c, Bar_Role_Date__c, QC_Date__c
  * Order from the parent is kept inside each section.
  */
-export default class GlBarristerCards extends LightningElement {
+export default class GlExpertiseListing extends NavigationMixin(LightningElement){
     @api loading = false;
-
     _barristers = [];
 
     @api
@@ -105,7 +105,11 @@ export default class GlBarristerCards extends LightningElement {
 
     // ---------- Events ----------
     handleViewProfile(event) {
-        const { id, name } = event.currentTarget.dataset;
-        this.dispatchEvent(new CustomEvent('viewprofile', { detail: { id, name } }));
+        event.preventDefault();
+        const id = event.currentTarget.dataset.id;
+        if (id) {
+            this[NavigationMixin.Navigate](getRecordPage(id));
+        }
+        
     }
 }
